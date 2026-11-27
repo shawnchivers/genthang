@@ -6,6 +6,7 @@ module tb_ref (
     output  [3:0] red, green, blue,
     output        hsync, hblank, vblank, ce_pix,
     output  [1:0] resolution,
+    output  [2:0] depth,                // VDP layer of the current pixel (anaglyph 3D)
     output [15:0] audio_left, audio_right,
     output reg    md_on,
     output [23:0] dbg_m68k_a,
@@ -90,7 +91,7 @@ system megadrive (
     .VRAM_REQ(vram_req), .VRAM_ACK(vram_ack), .VRAM_WE(vram_we), .VRAM_U_N(vram_u_n), .VRAM_L_N(vram_l_n),
     .VRAM_A(vram_a), .VRAM_D(vram_d), .VRAM_Q(vram_q),
     .VRAM32_REQ(vram32_req), .VRAM32_ACK(vram32_ack), .VRAM32_A(vram32_a), .VRAM32_Q(vram32_q),
-    .EN_HIFI_PCM(1'b0), .LADDER(1'b0), .OBJ_LIMIT_HIGH(1'b0), .TRANSP_DETECT(),
+    .EN_HIFI_PCM(1'b0), .LADDER(1'b0), .OBJ_LIMIT_HIGH(1'b0), .TRANSP_DETECT(), .DEPTH(depth),
     // as md20k_core: the overlay pause is lifted during Reset game (+oldpause: the old behaviour)
     .PAUSE_EN(ss_pause & ~(ss_reset & ~$test$plusargs("oldpause"))), .BGA_EN(1'b1), .BGB_EN(1'b1), .SPR_EN(1'b1), .DBG_M68K_A(dbg_m68k_a), .DBG_VBUS_A(),
     .SS_EN(1'b0), .SS_NMI(ss_reset), .SS_ZFREEZE(ss_reset)

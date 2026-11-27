@@ -9,9 +9,14 @@ left-neighbour blend and the scanline dimming of the lower half of each source
 line. The VDP transparency flag is not in a frame dump, so the adaptive blend
 mode cannot be previewed.
 
+With --anaglyph it first applies the GT_ANAGLYPH=1 build's 3D write path (the
+framebuffer write port in framebuffer_sync.sv) using the VDP layer map that the
+reference testbench dumps next to each frame (frameNNNN.depth.pgm).
+
 usage: hdmi_preview.py in.ppm out.png [--scanlines 0|1|2] [--blend] [--no-scale] [--overlay]
-                       [--crop X,Y,W,H]
+                       [--crop X,Y,W,H] [--anaglyph color|half] [--depth in.depth.pgm]
        --scanlines 1 = 25% dimming, 2 = 50% (the menu's Scanlines setting)
+       --anaglyph   red/cyan 3D, the menu's 3D (red/cyan) setting on GT_ANAGLYPH=1 builds
        --crop       keep only this rectangle of the 960x720 window (to zoom in on detail)
        --overlay    menu overlay dump (overlay_*.ppm): scale only, the board draws it
                     without the DAC table, blend or scanlines
@@ -39,6 +44,60 @@ def read_ppm(path):
     assert fields[0] == b"P6" and fields[3] == b"255", "expected a binary 8-bit PPM"
     width, height = int(fields[1]), int(fields[2])
     return width, height, data[pos + 1:pos + 1 + width * height * 3]
+
+
+def read_pgm(path):
+    with open(path, "rb") as f:
+        data = f.read()
+    fields, pos = [], 0
+    while len(fields) < 4:
+        while data[pos:pos + 1].isspace():
+            pos += 1
+        end = pos
+        while not data[end:end + 1].isspace():
+            end += 1
+        fields.append(data[pos:end])
+        pos = end
+    assert fields[0] == b"P5", "expected a binary PGM"
+    width, height = int(fields[1]), int(fields[2])
+    return width, height, data[pos + 1:pos + 1 + width * height]
+
+
+# Depth planes of the GT_ANAGLYPH write path: VDP layer 0-1 (backdrop, plane B low) far,
+# 2 (plane A low) middle, 3-6 (sprites, high-priority layers) screen. Each eye sees the
+# far plane shifted 2 pixels and the middle plane 1 pixel; outside the line nothing matches.
+FAR, MIDDLE, SCREEN, NO_PIXEL = 0, 1, 2, 3
+
+
+def plane(depth):
+    return FAR if depth <= 1 else MIDDLE if depth == 2 else SCREEN
+
+
+def anaglyph(width, height, pixels, depths, mode):
+    """Repeat framebuffer_sync.sv's write_3d block on a frame (4-bit channels in the top nibble)."""
+    out = bytearray(pixels)
+    for y in range(height):
+        planes = [plane(depths[y * width + x]) for x in range(width)]
+
+        def at(x):
+            return planes[x] if 0 <= x < width else NO_PIXEL
+
+        def color(x):
+            return pixels[(y * width + x) * 3:(y * width + x) * 3 + 3]
+
+        for x in range(width):
+            if at(x) == SCREEN:
+                left = right = color(x)
+            else:
+                left = color(x + 1) if at(x + 1) == MIDDLE else color(x + 2) if at(x + 2) == FAR else color(x)
+                right = color(x - 1) if at(x - 1) == MIDDLE else color(x - 2) if at(x - 2) == FAR else color(x)
+            if mode == "half":
+                r, g, b = (v >> 4 for v in left)
+                red = ((r + 2 * g + b) >> 2) << 4
+            else:
+                red = left[0]
+            out[(y * width + x) * 3:(y * width + x) * 3 + 3] = bytes((red, right[1], right[2]))
+    return bytes(out)
 
 
 def crop(rgb, rect):
@@ -111,9 +170,19 @@ def main():
     ap.add_argument("--overlay", action="store_true", help="input is a menu overlay dump")
     ap.add_argument("--crop", type=lambda s: tuple(int(v) for v in s.split(",")),
                     help="X,Y,W,H in output-window pixels")
+    ap.add_argument("--anaglyph", choices=("color", "half"),
+                    help="red/cyan 3D as GT_ANAGLYPH=1 builds draw it (replaces scanlines)")
+    ap.add_argument("--depth", help="VDP layer map (default: the input name with .depth.pgm)")
     args = ap.parse_args()
+    if args.anaglyph and args.scanlines:
+        ap.error("GT_ANAGLYPH=1 builds have no scanlines")
 
     width, height, pixels = read_ppm(args.input)
+    if args.anaglyph:
+        depth_path = args.depth or args.input.rsplit(".", 1)[0] + ".depth.pgm"
+        dw, dh, depths = read_pgm(depth_path)
+        assert (dw, dh) == (width, height), "layer map does not match the frame size"
+        pixels = anaglyph(width, height, pixels, depths, args.anaglyph)
     if args.no_scale:
         write_png(args.output, width, height, pixels)
     else:

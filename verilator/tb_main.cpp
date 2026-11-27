@@ -93,6 +93,7 @@ int main(int argc, char **argv) {
 
     TOP_CLASS *top = new TOP_CLASS;
     static uint8_t fb[240][320][3];
+    static uint8_t dfb[240][320];             // VDP layer per pixel (reference testbench only)
     FILE *aud = fopen((out + "/audio.raw").c_str(), "wb");
     FILE *hashes = fopen((out + "/hashes.txt").c_str(), "w");
 
@@ -225,6 +226,9 @@ int main(int argc, char **argv) {
             fb[py - 1][px][0] = top->red << 4;
             fb[py - 1][px][1] = top->green << 4;
             fb[py - 1][px][2] = top->blue << 4;
+#ifndef IS_DUT
+            dfb[py - 1][px] = top->depth;
+#endif
             px++;
         }
         cepix_r = top->ce_pix;
@@ -258,6 +262,14 @@ int main(int argc, char **argv) {
                 fprintf(f, "P6\n%d %d\n255\n", w, h);
                 for (int y = 0; y < h; y++) fwrite(fb[y], 3, w, f);
                 fclose(f);
+#ifndef IS_DUT
+                // VDP layer of each pixel for anaglyph 3D previews (see hdmi_preview.py --anaglyph)
+                snprintf(name, sizeof name, "%s/frame%04d.depth.pgm", out.c_str(), frame);
+                f = fopen(name, "wb");
+                fprintf(f, "P5\n%d %d\n7\n", w, h);
+                for (int y = 0; y < h; y++) fwrite(dfb[y], 1, w, f);
+                fclose(f);
+#endif
             }
             if (frame % 10 == 0) {
                 printf("frame %4d  %7llu cyc  hash %016llx  audio nz %lld/%lld [%d..%d]  sdram_err %u flash_err %u\n",

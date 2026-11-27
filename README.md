@@ -57,7 +57,7 @@ This is not footage from a physical handheld.
 The detailed pin tables and developer sections are references; you do not need
 to read them all to understand the project.
 
-- **See what it does:** [Features](#features) · [Game gallery](#game-gallery-streets-of-rage-2-sonic-2-and-x-men)
+- **See what it does:** [Features](#features) · [Game gallery](#game-gallery-streets-of-rage-2-sonic-2-and-x-men) · [3D anaglyph (experimental)](#3d-anaglyph-experimental)
 - **Build the hardware:** [Assembly guides](#assembly-guides) · [PCB and printable case](#pcb-and-printable-case) · [DB9 + biomech build guide](hardware/dual-db9-opt-pcb/index.html)
 - **Set up the board:** [What you need](#what-you-need) · [Choose a release image](#choose-a-release-image) · [Flash](#1-flash-the-board) · [Prepare the card](#2-prepare-the-tf-card) · [Connect controllers](#3-connect-a-controller)
 - **Play and use the menu:** [Using Gen Thang](#using-gen-thang) · [Controls](#controls) · [Options](#options-menu) · [Display options](#display-options) · [Save states](#save-states) · [USB upload](#uploading-roms-over-usb-serial) · [Core switching](#switching-cores)
@@ -75,7 +75,8 @@ to read them all to understand the project.
 - Controller options: two Genesis 3/6-button pads on DB9 breakouts (default), or
   twelve directly wired buttons for handhelds on the same physical GPIO layout.
 - One save-state slot per game, with "Resume saved game" after a power cycle.
-- Scanline and composite-blend display options; optional red/cyan anaglyph 3D build.
+- Scanline and composite-blend display options; optional red/cyan
+  [anaglyph 3D](#3d-anaglyph-experimental) build.
 - Optional ROM and core-image upload over the board's USB serial port (only in
   `GT_SERIAL_UPLOAD=1` builds; the default build leaves it out to fit the FPGA).
 
@@ -145,6 +146,63 @@ simulation output, not captures from another emulator or from the physical HDMI 
 That testbench uses ideal memory and BRAM VRAM rather than the full board's SDRAM
 controller and menu firmware; these are simulation captures, not physical HDMI
 captures.</sub>
+
+## 3D anaglyph (experimental)
+
+An experiment in giving 16-bit games depth: an optional `GT_ANAGLYPH=1` build turns the
+game into a red/cyan anaglyph for cheap paper 3D glasses (red lens over the left eye).
+Genesis games already draw their scenes as layers, two scrolling tile planes and
+sprites, each with a priority bit, so the depth is in the hardware rather than guessed
+from the picture. It has been tried on a DB9 board with red/cyan glasses and works well,
+but it is still an experiment: the default release images do not include it, and it is
+built and timed only for the DB9 and raw 720p configurations.
+
+![Exploded view of the three depth planes in a Sonic The Hedgehog demo frame, next to the red/cyan picture they produce](docs/images/anaglyph-overview.png)
+
+**How it works.** The VDP already decides, for every pixel, which layer wins the
+priority contest. The 3D build also outputs that layer, reduced to three planes:
+
+| Plane | VDP layers | Shift per eye |
+|---|---|---|
+| Far | backdrop and low-priority plane B | 2 px |
+| Middle | low-priority plane A (and the window) | 1 px |
+| Screen | sprites and all high-priority layers | none |
+
+While a line is written into the framebuffer, a short window of the last five pixels
+builds each eye's view: the left eye takes the screen-plane pixel if there is one, else
+the middle plane one pixel to the right, else the far plane two pixels to the right; the
+right eye mirrors this. **Color** mode takes red from the left eye and green/blue from
+the right; **Half** uses the left eye's brightness for red, which is easier on the eyes
+with strongly red or cyan objects. Everything sits behind the screen, so the HUD,
+characters and foreground stay sharp and the scenery recedes.
+
+**Trade-offs.** The 3D logic replaces the scanline option to fit in the FPGA (see
+[Build from source](#build-from-source)). The depth range is small, three planes a pixel
+apart, because each eye can only borrow pixels from the five-pixel window on the
+current line.
+Pixels hidden behind a layer do not exist, so edges where planes separate repeat a pixel
+or two, and games that put the whole scene in one plane, or use raster effects to fake
+depth inside a plane, look flat or partly flat. To try it, build a `_3d` image
+(`VARIANTS="db9_3d raw_3d" ./release.sh`), flash it and choose **3D (red/cyan)** in the
+[options menu](#display-options).
+
+<table>
+  <tr>
+    <td><img src="docs/images/anaglyph-sonic1-ghz.png" width="400"><br><sub>Sonic The Hedgehog, Green Hill Zone demo (Half): sky and water at the back, the hill in the middle, the monitor and Sonic at the screen</sub></td>
+    <td><img src="docs/images/anaglyph-sonic2-title.png" width="400"><br><sub>Sonic The Hedgehog 2, title screen (Color): the emblem (high-priority plane A and sprites) in front of the sky and island</sub></td>
+  </tr>
+  <tr>
+    <td><img src="docs/images/anaglyph-sor2-city.png" width="400"><br><sub>Streets of Rage 2, story intro (Half): Mr. X is drawn on plane B and the city lights are sprites, so the city stands in front of him</sub></td>
+    <td><img src="docs/images/anaglyph-tf3.png" width="400"><br><sub>Thunder Force III, demo stage (Color): the ship and shots at the screen, two layers of cave behind</sub></td>
+  </tr>
+</table>
+
+<sub>Rendered from Gen Thang's Verilator reference testbench: frames and the VDP layer
+map dumped with `-d`, converted with `hdmi_preview.py --anaglyph half|color --no-scale`
+(the same calculation as the RTL, checked against the write-path testbench) and scaled 2x, and
+the overview with
+[verilator/anaglyph_layers.py](verilator/anaglyph_layers.py). Best viewed with red/cyan
+glasses at full size.</sub>
 
 ## Assembly guides
 
@@ -761,14 +819,17 @@ make ref ROM=/path/to/game.md && make run-ref ARGS="-n 300 -d 100,200"   # golde
 is not on `PATH`. `-t ms:len:mask` presses buttons at an absolute time and
 `-p frame:len:mask` relative to the game start (mask bits 0-7: Right, Left, Down,
 Up, A, B, C, Start; 8 Mode, 9 X, 10 Z, 11 Y; Mode+Start is `0x180`). `-d` dumps
-frames as PPM, `-O` dumps the menu overlay. The simulation is slow (the whole board
+frames as PPM (the reference testbench also writes the VDP layer of each pixel as
+`frameNNNN.depth.pgm`), `-O` dumps the menu overlay. The simulation is slow (the whole board
 runs at roughly 0.4 simulated seconds per minute), so a full ROM load takes tens of
 minutes.
 
 [verilator/hdmi_preview.py](verilator/hdmi_preview.py) converts a dumped frame or
 overlay into a PNG as the HDMI scaler would show it (`--overlay`, `--scanlines`,
-`--blend`, `--crop`). The images in [docs/images](docs/images) were produced this
-way. Unit tests for the build selection and pin contract run with
+`--blend`, `--crop`, and `--anaglyph color|half`, which reads the `.depth.pgm` next to
+the frame). The images in [docs/images](docs/images) were produced this way;
+[verilator/anaglyph_layers.py](verilator/anaglyph_layers.py) (needs Pillow) draws the
+3D overview. Unit tests for the build selection and pin contract run with
 `python3 -m unittest discover -s tests` (needs `tclsh`).
 
 Recorded simulation results: the full-board testbench booted the real menu firmware from

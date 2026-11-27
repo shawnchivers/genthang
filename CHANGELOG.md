@@ -14,6 +14,10 @@ is explicitly experimental, feature-flagged or deprecated.
   lines are written, so no extra BSRAM is used. The firmware reads bit 22 of the core ID
   register and shows the 3D option only on these builds. Default builds keep scanlines.
 - DB9 720p 3D fits at 99% logic / 100% CLS, raw at 98% / 99%, both with no negative slack.
+- README: new "3D anaglyph (experimental)" section with an exploded view of the depth
+  planes and red/cyan renders of game demos. The reference testbench now also dumps
+  the VDP layer map (`frameNNNN.depth.pgm`), `hdmi_preview.py --anaglyph color|half`
+  renders the 3D picture as the RTL builds it, and `anaglyph_layers.py` draws the overview.
 
 ## 1.9.7 - 2026-11-25
 
