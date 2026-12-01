@@ -306,7 +306,23 @@ always @(posedge clk_pixel) begin
 end
 
 function automatic [7:0] dac(input [3:0] i);
-    dac = {i, i};
+    case (i)
+    4'd0:    dac = 8'd0;
+    4'd1:    dac = 8'd27;
+    4'd2:    dac = 8'd49;
+    4'd3:    dac = 8'd71;
+    4'd4:    dac = 8'd87;
+    4'd5:    dac = 8'd103;
+    4'd6:    dac = 8'd119;
+    4'd7:    dac = 8'd130;
+    4'd8:    dac = 8'd146;
+    4'd9:    dac = 8'd157;
+    4'd10:   dac = 8'd174;
+    4'd11:   dac = 8'd190;
+    4'd12:   dac = 8'd206;
+    4'd13:   dac = 8'd228;
+    default: dac = 8'd255;   // level 14 is white; unused level 15 saturates
+    endcase
 endfunction
 
 function automatic [7:0] chan(input [COLOR_BITS-1:0] a, input [COLOR_BITS-1:0] b,

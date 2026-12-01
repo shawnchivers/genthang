@@ -47,11 +47,15 @@ module picture_modes_tb;
         .tmds_clk_n(), .tmds_clk_p(), .tmds_d_n(), .tmds_d_p()
     );
 
-    // Expected game channel: blend, then one dimmer whose level is brightness plus the
-    // scanline level on scanline rows, capped at 25%. PICTURE_OPTS=0 ignores brightness.
+    // BlastEm's 15 Genesis DAC levels; unused index 15 saturates to white.
+    localparam integer REFERENCE_DAC [0:15] = '{
+        0, 27, 49, 71, 87, 103, 119, 130, 146, 157, 174, 190, 206, 228, 255, 255
+    };
+
+    // Convert before blending, then apply brightness plus scanline dimming.
     function automatic [7:0] game_channel(input integer a, b, blend, scan_row, scan, bright);
         integer v, d;
-        v = blend ? (a * 17 + b * 17) / 2 : a * 17;
+        v = blend ? (REFERENCE_DAC[a] + REFERENCE_DAC[b]) / 2 : REFERENCE_DAC[a];
         d = (scan_row ? scan : 0) + bright;
         if (d > 3) d = 3;
         case (d)

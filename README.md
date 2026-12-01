@@ -815,6 +815,12 @@ make picture-modes anaglyph picture-settings   # RGB pipeline, 3D writes and sav
 make ref ROM=/path/to/game.md && make run-ref ARGS="-n 300 -d 100,200"   # golden model
 ```
 
+`make picture-modes` checks the nonlinear Genesis DAC palette against independent
+reference values, including blending and dimming after conversion, while keeping
+menu colors separate. The HDMI preview uses the same palette; its palette and
+effect-ordering tests run with `python3 -m unittest discover -s tests -p test_hdmi_preview.py`
+from the repository root.
+
 `make` needs `mcopy` and `mkfs.vfat`; set `MTOOLS=/dir/containing/mtools/` if `mcopy`
 is not on `PATH`. `-t ms:len:mask` presses buttons at an absolute time and
 `-p frame:len:mask` relative to the game start (mask bits 0-7: Right, Left, Down,

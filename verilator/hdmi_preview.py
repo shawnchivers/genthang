@@ -4,7 +4,7 @@
 The Verilator testbenches stop at the Genesis video output, so scanlines and
 composite blending (applied in the HDMI scaler) never appear in their frames.
 This script repeats that arithmetic on a dumped frame: nearest-neighbour scaling
-into the 960x720 (4:3) window, the 4-bit-to-8-bit channel expansion, the
+into the 960x720 (4:3) window, the nonlinear Genesis DAC table, the
 left-neighbour blend and the scanline dimming of the lower half of each source
 line. The VDP transparency flag is not in a frame dump, so the adaptive blend
 mode cannot be previewed.
@@ -27,6 +27,7 @@ import sys
 import zlib
 
 WINDOW_W, WINDOW_H = 960, 720
+DAC_LEVELS = (0, 27, 49, 71, 87, 103, 119, 130, 146, 157, 174, 190, 206, 228, 255, 255)
 
 
 def read_ppm(path):
@@ -123,7 +124,7 @@ def write_png(path, width, height, rgb):
 
 def channel(a, b, blend, dim):
     """chan() from framebuffer_sync.sv; a, b are 4-bit values (this pixel, left pixel)."""
-    da, db = a * 17, b * 17                      # dac(): {i, i}
+    da, db = DAC_LEVELS[a], DAC_LEVELS[b]
     v = ((da + db) if blend else (da << 1)) >> 1
     if dim == 1:
         return v - (v >> 2)
