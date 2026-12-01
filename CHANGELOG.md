@@ -19,6 +19,19 @@ is explicitly experimental, feature-flagged or deprecated.
   the VDP layer map (`frameNNNN.depth.pgm`), `hdmi_preview.py --anaglyph color|half`
   renders the 3D picture as the RTL builds it, and `anaglyph_layers.py` draws the overview.
 
+## 1.9.8 - 2026-12-01
+
+- Corrected game colors: the HDMI framebuffer now converts the VDP's 15 intensity
+  levels through the nonlinear Genesis DAC table used by the BlastEm reference,
+  rather than expanding them linearly. Normal, shadow and highlight colors now
+  match the reference, and white reaches `#FFFFFF` instead of `#EEEEEE`.
+  Blending and dimming still happen after conversion; menu colors are unchanged.
+- Updated the HDMI preview and independent palette/effect-ordering regression
+  tests. An exhaustive VDP-to-HDMI simulation matches all 1,536 CRAM color/mode
+  combinations with zero channel error.
+- Release images include matching 1.9.8 menu firmware. Controller and display
+  options are unchanged.
+
 ## 1.9.7 - 2026-11-25
 
 - DB9 builds now report an empty controller port as unplugged, like a real Genesis
