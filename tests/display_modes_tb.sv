@@ -1,4 +1,7 @@
 `timescale 1ns/1ps
+// 720p output: raster, AVI, DVI, and whole-number scaling checked on the actual pixels the
+// HDMI encoder sends (video_data while the TMDS channels are in video mode), for TV and LCD,
+// 320/256-wide games, 224/240 lines, the menu and scanlines.
 module display_modes_tb;
     reg clk = 0;
     always #5 clk = ~clk;
@@ -6,192 +9,143 @@ module display_modes_tb;
     reg [10:0] source_width = 320;
     reg [9:0] source_height = 224;
     reg overlay = 0;
-    wire ecc_done, tmds_done, fixed_done, native_done;
+    wire ecc_done, tmds_done;
     packet_ecc_check ecc_check(.clk(clk), .done(ecc_done));
     tmds_encoding_check tmds_check(.clk(clk), .done(tmds_done));
-    fixed_video_check fixed_check(.clk(clk), .done(fixed_done));
-    fixed_video_check #(.LCD800(1)) native_check(.clk(clk), .done(native_done));
-    framebuffer #(.SELECTABLE(1), .ADAPTIVE_BLEND(0)) dut (
+    framebuffer #(.ADAPTIVE_BLEND(0)) dut (
         .clk(clk), .resetn(1'b1), .clk_pixel(clk), .clk_5x_pixel(clk),
         .ce_pix(1'b0), .r(4'd0), .g(4'd0), .b(4'd0), .transp(1'b0), .depth(3'd0), .de(1'b0),
         .interlace(1'b0), .x(9'd0), .y(8'd0), .width(source_width), .height(source_height),
-        .overlay(overlay), .overlay_color(15'd0), .video_opt(options),
+        .overlay(overlay), .overlay_color(15'h7fff), .video_opt(options),
         .audio_left(16'd0), .audio_right(16'd0),
         .pause_core(), .overlay_x(), .overlay_y(),
         .tmds_clk_n(), .tmds_clk_p(), .tmds_d_n(), .tmds_d_p()
     );
 
-    int ticks = 0, last_vsync = -1, vsync_on = -1, last_hsync = -1;
-    bit old_vsync = 0, old_hsync = 0, old_mode = 0;
-    bit checking = 0;
+    function automatic [7:0] dac(input integer i);
+        static int lv[16] = '{0, 27, 49, 71, 87, 103, 119, 130, 146, 157, 174, 190, 206, 228, 255, 255};
+        return 8'(lv[i]);
+    endfunction
+    // Line-buffer pattern: every Genesis pixel of each ring slot has its own colour, with
+    // channel values 1-13 so the DAC keeps them distinct.
+    function automatic [11:0] code(input integer x, slot);
+        return {4'(x % 13 + 1), 4'((x / 13) % 13 + 1), 4'(slot % 13 + 1)};
+    endfunction
+    function automatic [23:0] shown(input [11:0] c, input bit dim);
+        reg [23:0] v;
+        v = {dac(c[11:8]), dac(c[7:4]), dac(c[3:0])};
+        return dim ? {1'b0, v[23:17], 1'b0, v[15:9], 1'b0, v[7:1]} : v;
+    endfunction
+    initial
+        for (int slot = 0; slot < 32; slot++)
+            for (int x = 0; x < 320; x++)
+                dut.mem[slot * 320 + x] = code(x, slot);
+
+    // Display settings (LCD, DVI) may only change at a frame start.
+    bit old_lcd = 0, old_dvi = 0;
     always @(negedge clk) begin
-        ticks++;
-        if (dut.tv1080 != old_mode) begin
-            if (dut.cx != 1 || dut.cy != 0 || dut.field)
-                $fatal(1, "Timing changed outside a full-frame boundary");
-            old_mode = dut.tv1080;
-        end
-        if (checking) begin
-            if (dut.hdmi.hsync && !old_hsync) begin
-                if (last_hsync >= 0 && ticks - last_hsync != 2200)
-                    $fatal(1, "1080i H-sync is not continuous at 2200 pixels");
-                last_hsync = ticks;
-            end
-            if (dut.hdmi.vsync && !old_vsync) begin
-                if (last_vsync >= 0 && ticks - last_vsync != 1237500)
-                    $fatal(1, "1080i V-sync must be 562.5 lines apart");
-                last_vsync = ticks;
-                vsync_on = ticks;
-            end
-            if (!dut.hdmi.vsync && old_vsync && vsync_on >= 0 && ticks - vsync_on != 11000)
-                $fatal(1, "1080i V-sync must last five lines");
-        end
-        old_vsync = dut.hdmi.vsync;
-        old_hsync = dut.hdmi.hsync;
+        if ((dut.lcd != old_lcd || dut.dvi != old_dvi) && (dut.cx != 1 || dut.cy != 0))
+            $fatal(1, "Display setting changed outside a frame boundary");
+        old_lcd = dut.lcd;
+        old_dvi = dut.dvi;
+        if (dut.hdmi_first_line && !(dut.cy == 749 && dut.cx >= 1561 || dut.cy == 0 && dut.cx == 0))
+            $fatal(1, "Core release outside the end of the frame (%0d,%0d)", dut.cx, dut.cy);
     end
 
     task automatic boundary;
         do @(negedge clk); while (dut.cx != 0 || dut.cy != 0);
     endtask
 
-    task automatic check_field(input int w, h, total_w, total_h, window_w, start_x, vic);
-        int pixels = 0, active_pixels = 0, hsync_pixels = 0, sum;
-        int sw, sh;
-        sw = overlay ? 256 : int'(source_width);
-        sh = overlay ? 224 : int'(source_height);
+    // One frame. hx = screen pixels per Genesis pixel, left = first lit column, top = first
+    // picture line. Every on-screen pixel is checked against its exact Genesis source.
+    task automatic check_frame(input int hx, left, top, src_w, src_h, input bit scan, input string what);
+        int pixels = 0, active_pixels = 0, hsync_pixels = 0, sum, col = -1, row = -1;
+        int w = hx * src_w, v = 3 * src_h, lit = 0;
+        bit prev_video = 0;
         do begin
-            if (dut.hdmi.frame_width != total_w || dut.hdmi.frame_height != total_h ||
-                dut.hdmi.screen_width != w || dut.hdmi.screen_height != h)
+            if (dut.hdmi.frame_width != 1650 || dut.hdmi.frame_height != 750 ||
+                dut.hdmi.screen_width != 1280 || dut.hdmi.screen_height != 720)
                 $fatal(1, "Wrong raster dimensions");
             if (dut.hdmi.hsync) hsync_pixels++;
-            if (dut.cx < w && dut.cy < h) active_pixels++;
-            if (dut.cy < h && dut.cx == start_x + 8) begin
-                if (dut.yy != int'(dut.cy) * sh / h ||
-                    dut.xx != 8 * sw / window_w)
-                    $fatal(1, "Scaler mismatch at (%0d,%0d): source (%0d,%0d)",
-                           dut.cx, dut.cy, dut.xx, dut.yy);
+            if (dut.cx < 1280 && dut.cy < 720) active_pixels++;
+            if (dut.hdmi.mode == 1) begin               // a screen pixel goes out now
+                if (!prev_video) begin              // each screen row starts here
+                    col = 0;
+                    row++;
+                end else
+                    col++;
+                begin
+                    int k = col - left, r = row - top;
+                    bit in_pic = k >= 0 && k < w && r >= 0 && r < v;
+                    reg [23:0] want;
+                    if (!in_pic)
+                        want = 0;
+                    else if (overlay)
+                        want = 24'hffffff;                  // the menu colour; never dimmed
+                    else
+                        want = shown(code(k / hx, (r / 3) % 32), scan && r % 3 == 2);
+                    if (dut.hdmi.video_data !== want)
+                        $fatal(1, "%s: screen (%0d,%0d) is %h, expected %h", what, col, row, dut.hdmi.video_data, want);
+                    if (in_pic) lit++;
+                end
             end
-            if (dut.cx == 100 && dut.cy == 100) begin
-                if (dut.hdmi.true_hdmi_output.packet_picker.auxiliary_video_information_info_frame.packet_bytes[4] != vic)
+            if (dut.cx == 100 && dut.cy == 100 && !dut.dvi) begin
+                if (dut.hdmi.true_hdmi_output.packet_picker.auxiliary_video_information_info_frame.packet_bytes[4] != 4)
                     $fatal(1, "Wrong HDMI AVI video identification code");
                 sum = 8'h82 + 2 + 13;
                 for (int b = 0; b < 14; b++)
                     sum += int'(dut.hdmi.true_hdmi_output.packet_picker.auxiliary_video_information_info_frame.packet_bytes[b]);
                 if ((sum & 255) != 0) $fatal(1, "Invalid AVI checksum");
             end
+            if (dut.dvi && dut.hdmi.mode > 1) $fatal(1, "DVI emitted a data island or guard band");
+            prev_video = dut.hdmi.mode == 1;
             pixels++;
             @(negedge clk);
         end while (dut.cx != 0 || dut.cy != 0);
-        if (pixels != total_w * total_h || active_pixels != w * h)
-            $fatal(1, "Wrong field duration or active pixel count");
-        if (hsync_pixels != total_h * (vic == 5 ? 44 : 40))
+        if (pixels != 1650 * 750 || active_pixels != 1280 * 720)
+            $fatal(1, "Wrong frame duration or active pixel count");
+        if (hsync_pixels != 750 * 40)
             $fatal(1, "Wrong H-sync pulse width");
+        if (lit != w * v)
+            $fatal(1, "%s: %0d picture pixels, expected %0d", what, lit, w * v);
+        $display("  %s: %0dx%0d picture at (%0d,%0d), every pixel exact", what, w, v, left, top);
+    endtask
+
+    // Settings take effect at the next frame; run one frame to settle, then check one.
+    task automatic frame(input [9:0] opt, input bit ov, input int sw, sh, hx, left, top, input string what);
+        options = opt;
+        overlay = ov;
+        source_width = 11'(sw);
+        source_height = 10'(sh);
+        boundary();
+        boundary();
+        check_frame(hx, left, top, ov ? 256 : sw, ov ? 224 : sh, opt[1:0] != 0, what);
     endtask
 
     initial begin
         boundary();
-        check_field(1280, 720, 1650, 750, 960, 159, 4);
-        // Request the new mode mid-frame; the current frame must finish first.
-        repeat (1000) @(negedge clk);
-        options = 10'h040;
-        wait (dut.tv1080);
-        boundary();
-        checking = 1;
-        // Start on field 1, then verify both field lengths and their half-line sync.
-        if (!dut.field) $fatal(1, "Expected second interlaced field");
-        check_field(1920, 540, 2200, 563, 1440, 239, 5);
-        source_width = 256;
-        source_height = 240;
-        check_field(1920, 540, 2200, 562, 1440, 239, 5);
-        checking = 0;
-        if (last_vsync < 0 || last_hsync < 0) $fatal(1, "Missing sync edges");
-        // Opening the menu mid-field returns to 720p after the full frame, so a
-        // display that cannot show 1080i can still show the menu.
-        repeat (1000) @(negedge clk);
-        overlay = 1;
-        wait (!dut.tv1080);
-        boundary();
-        check_field(1280, 720, 1650, 750, 960, 159, 4);
-        overlay = 0;
-        wait (dut.tv1080);
-        boundary();
-        check_field(1920, 540, 2200, 563, 1440, 239, 5);
-        // LCD keeps its 720p 4:3 squeeze in both the menu and games.
-        overlay = 1;
-        options = 10'h060;
-        wait (!dut.tv1080 && dut.lcd);
-        boundary();
-        check_field(1280, 720, 1650, 750, 1277, 2, 4);
-        overlay = 0;
-        boundary();
-        check_field(1280, 720, 1650, 750, 1277, 2, 4);
-        options = 10'h040;
-        wait (dut.tv1080);
-        // LCD returns to 720p and fills the panel-controller input.
-        options = 10'h020;
-        wait (!dut.tv1080 && dut.lcd);
-        boundary();
-        check_field(1280, 720, 1650, 750, 1277, 2, 4);
-        options = 0;
-        wait (!dut.lcd);
-        boundary();
-        check_field(1280, 720, 1650, 750, 960, 159, 4);
-        // The DVI option remains independent of the display mode.
-        options = 10'h050;
-        wait (dut.tv1080 && dut.dvi);
-        boundary();
-        if (dut.hdmi.true_hdmi_output.packet_picker.auxiliary_video_information_info_frame.packet_bytes[4] != 5)
-            $fatal(1, "DVI switch changed the timing selection");
-        repeat (5000) begin
-            @(negedge clk);
-            if (dut.hdmi.mode > 1) $fatal(1, "DVI emitted a data island or guard band");
-        end
-        $display("Display modes: raster, half-line interlace, scaling, AVI, boundary switching and DVI passed");
+        //            options ov  width height  hx left top
+        frame(10'h000, 0, 320, 224, 3, 160, 24, "TV, 320x224");
+        frame(10'h000, 0, 256, 224, 4, 128, 24, "TV, 256x224");
+        frame(10'h000, 0, 320, 240, 3, 160,  0, "TV, 320x240");
+        frame(10'h000, 0, 256, 240, 4, 128,  0, "TV, 256x240");
+        frame(10'h002, 0, 320, 224, 3, 160, 24, "TV, 320x224, 50% scanlines");
+        frame(10'h000, 1, 320, 224, 4, 128, 24, "TV, menu");
+        frame(10'h020, 0, 320, 224, 4,   0, 24, "LCD, 320x224");
+        frame(10'h020, 0, 256, 224, 5,   0, 24, "LCD, 256x224");
+        frame(10'h020, 0, 320, 240, 4,   0,  0, "LCD, 320x240");
+        frame(10'h022, 0, 256, 240, 5,   0,  0, "LCD, 256x240, 50% scanlines");
+        frame(10'h020, 1, 320, 224, 5,   0, 24, "LCD, menu");
+        frame(10'h010, 0, 320, 224, 3, 160, 24, "TV, DVI");
+        frame(10'h0C0, 0, 320, 224, 3, 160, 24, "TV, unused bits 6-7 set");
+        $display("Display modes: 720p raster, whole-number scaling (TV/LCD, H40/H32, 224/240, menu, scanlines), AVI and DVI passed");
         if (!ecc_done) $fatal(1, "Packet ECC check did not finish");
         if (!tmds_done) $fatal(1, "TMDS encoding check did not finish");
-        if (!fixed_done || !native_done) $fatal(1, "Fixed-output checks did not finish");
         $finish;
     end
     initial begin
         #800000000;
         $fatal(1, "Display test timed out");
-    end
-endmodule
-
-module fixed_video_check #(parameter LCD800 = 0)(input clk, output reg done = 0);
-    reg [9:0] options = 10'h040;
-    framebuffer #(.LCD800(LCD800), .ADAPTIVE_BLEND(0)) dut (
-        .clk(clk), .resetn(1'b1), .clk_pixel(clk), .clk_5x_pixel(clk),
-        .ce_pix(1'b0), .r(4'd0), .g(4'd0), .b(4'd0), .transp(1'b0), .depth(3'd0), .de(1'b0),
-        .interlace(1'b0), .x(9'd0), .y(8'd0), .width(11'd320), .height(10'd224),
-        .overlay(1'b0), .overlay_color(15'd0), .video_opt(options),
-        .audio_left(16'd0), .audio_right(16'd0),
-        .pause_core(), .overlay_x(), .overlay_y(),
-        .tmds_clk_n(), .tmds_clk_p(), .tmds_d_n(), .tmds_d_p()
-    );
-    localparam W = LCD800 ? 800 : 1280, H = LCD800 ? 480 : 720;
-    localparam FW = LCD800 ? 992 : 1650, FH = LCD800 ? 500 : 750;
-    int pixels;
-    initial begin
-        do @(negedge clk); while (dut.cx != 0 || dut.cy != 0);
-        for (int lcd = 0; lcd < 2; lcd++) begin
-            options = 10'h040 | (lcd ? 10'h020 : 10'h000);
-            do @(negedge clk); while (dut.cx != 0 || dut.cy != 0);
-            pixels = 0;
-            do begin
-                if (dut.tv1080 || dut.field || dut.hdmi.frame_width != FW ||
-                    dut.hdmi.frame_height != FH || dut.hdmi.screen_width != W || dut.hdmi.screen_height != H)
-                    $fatal(1, "Fixed-output raster changed (LCD800=%0d)", LCD800);
-                if (dut.cx == 100 && dut.cy == 100 &&
-                    (dut.window_width != (lcd ? W - 3 : H * 4 / 3) || dut.dvi != 1'(LCD800)))
-                    $fatal(1, "Fixed-output scaling/DVI changed (LCD800=%0d)", LCD800);
-                pixels++;
-                @(negedge clk);
-            end while (dut.cx != 0 || dut.cy != 0);
-            if (pixels != FW * FH) $fatal(1, "Fixed-output frame duration changed");
-        end
-        done = 1;
-        $display("Fixed-output timing and LCD scaling passed (LCD800=%0d)", LCD800);
     end
 endmodule
 

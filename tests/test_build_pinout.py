@@ -10,11 +10,12 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def select(pad=None, pinout=None, anaglyph=None):
-    env = {k:v for k,v in os.environ.items() if k not in ('GT_PAD','GT_PINOUT','GT_SERIAL_UPLOAD','GT_PICTURE','GT_ANAGLYPH')}
+def select(pad=None, pinout=None, anaglyph=None, video=None):
+    env = {k:v for k,v in os.environ.items() if k not in ('GT_PAD','GT_PINOUT','GT_SERIAL_UPLOAD','GT_PICTURE','GT_ANAGLYPH','GT_VIDEO')}
     if pad is not None: env['GT_PAD'] = pad
     if pinout is not None: env['GT_PINOUT'] = pinout
     if anaglyph is not None: env['GT_ANAGLYPH'] = anaglyph
+    if video is not None: env['GT_VIDEO'] = video
     return subprocess.run(['tclsh'], cwd=ROOT, env=env, text=True, capture_output=True,
         input='if {[catch {source build_config.tcl} err]} {puts stderr $err; exit 1}\n'
               'puts "$pad|$pinout|$pad_cst|$output_base"\n')
@@ -38,6 +39,13 @@ class PinoutTests(unittest.TestCase):
             result=select(pad,anaglyph='0')
             self.assertTrue(result.stdout.strip().endswith(f'|genthang_nano20k_{pad}'))
         self.assertNotEqual(select(anaglyph='yes').returncode,0)
+
+    def test_video_options(self):
+        self.assertTrue(select('db9',video='720p').stdout.strip().endswith('|genthang_nano20k_db9'))
+        for removed in ('800x480','selectable'):    # 720p is the only output
+            result=select('db9',video=removed)
+            self.assertNotEqual(result.returncode,0)
+            self.assertIn('was removed',result.stderr)
 
     def test_dualshock_build_removed(self):
         self.assertNotEqual(select('ds').returncode,0)

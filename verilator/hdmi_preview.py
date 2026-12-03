@@ -4,9 +4,10 @@
 The Verilator testbenches stop at the Genesis video output, so scanlines and
 composite blending (applied in the HDMI scaler) never appear in their frames.
 This script repeats that arithmetic on a dumped frame: nearest-neighbour scaling
-into the 960x720 (4:3) window, the nonlinear Genesis DAC table, the
-left-neighbour blend and the scanline dimming of the lower half of each source
-line. The VDP transparency flag is not in a frame dump, so the adaptive blend
+by whole numbers as on HDMI in TV mode (3 lines per Genesis line; 320-wide 3x, 256-wide
+and the menu 4x), the nonlinear Genesis DAC table, the
+left-neighbour blend and the scanline dimming of the last of each source line's
+three screen lines. The output is the picture itself, without the 720p frame's bars. The VDP transparency flag is not in a frame dump, so the adaptive blend
 mode cannot be previewed.
 
 With --anaglyph it first applies the GT_ANAGLYPH=1 build's 3D write path (the
@@ -17,7 +18,7 @@ usage: hdmi_preview.py in.ppm out.png [--scanlines 0|1|2] [--blend] [--no-scale]
                        [--crop X,Y,W,H] [--anaglyph color|half] [--depth in.depth.pgm]
        --scanlines 1 = 25% dimming, 2 = 50% (the menu's Scanlines setting)
        --anaglyph   red/cyan 3D, the menu's 3D (red/cyan) setting on GT_ANAGLYPH=1 builds
-       --crop       keep only this rectangle of the 960x720 window (to zoom in on detail)
+       --crop       keep only this rectangle of the scaled picture (to zoom in on detail)
        --overlay    menu overlay dump (overlay_*.ppm): scale only, the board draws it
                     without the DAC table, blend or scanlines
 """
@@ -26,7 +27,12 @@ import struct
 import sys
 import zlib
 
-WINDOW_W, WINDOW_H = 960, 720
+LINE_REPEAT = 3
+
+
+def column_repeat(width):
+    """Screen pixels per Genesis pixel in TV mode: 320-wide 3x, 256-wide (and the menu) 4x."""
+    return 3 if width >= 320 else 4
 DAC_LEVELS = (0, 27, 49, 71, 87, 103, 119, 130, 146, 157, 174, 190, 206, 228, 255, 255)
 
 
@@ -101,10 +107,11 @@ def anaglyph(width, height, pixels, depths, mode):
     return bytes(out)
 
 
-def crop(rgb, rect):
+def crop(rgb, size, rect):
+    pw, ph = size
     x, y, w, h = rect
-    assert 0 <= x and 0 <= y and x + w <= WINDOW_W and y + h <= WINDOW_H, "crop outside the window"
-    rows = [rgb[((y + r) * WINDOW_W + x) * 3:((y + r) * WINDOW_W + x + w) * 3] for r in range(h)]
+    assert 0 <= x and 0 <= y and x + w <= pw and y + h <= ph, "crop outside the picture"
+    rows = [rgb[((y + r) * pw + x) * 3:((y + r) * pw + x + w) * 3] for r in range(h)]
     return w, h, b"".join(rows)
 
 
@@ -134,14 +141,14 @@ def channel(a, b, blend, dim):
 
 
 def render(width, height, pixels, scanlines, blend):
+    hx = column_repeat(width)
     out = bytearray()
-    for row in range(WINDOW_H):
-        ycnt = (row * height) % WINDOW_H
-        src_y = (row * height) // WINDOW_H
-        dim = scanlines if ycnt >= WINDOW_H // 2 else 0
+    for row in range(height * LINE_REPEAT):
+        src_y = row // LINE_REPEAT
+        dim = scanlines if row % LINE_REPEAT == LINE_REPEAT - 1 else 0
         line = bytearray()
-        for col in range(WINDOW_W):
-            src_x = (col * width) // WINDOW_W
+        for col in range(width * hx):
+            src_x = col // hx
             left_x = max(src_x - 1, 0)
             here = (src_y * width + src_x) * 3
             left = (src_y * width + left_x) * 3
@@ -152,11 +159,12 @@ def render(width, height, pixels, scanlines, blend):
 
 
 def render_overlay(width, height, pixels):
+    hx = column_repeat(width)
     out = bytearray()
-    for row in range(WINDOW_H):
-        src_y = (row * height) // WINDOW_H
-        for col in range(WINDOW_W):
-            here = (src_y * width + (col * width) // WINDOW_W) * 3
+    for row in range(height * LINE_REPEAT):
+        src_y = row // LINE_REPEAT
+        for col in range(width * hx):
+            here = (src_y * width + col // hx) * 3
             out += pixels[here:here + 3]
     return bytes(out)
 
@@ -170,7 +178,7 @@ def main():
     ap.add_argument("--no-scale", action="store_true", help="write the frame at its native size")
     ap.add_argument("--overlay", action="store_true", help="input is a menu overlay dump")
     ap.add_argument("--crop", type=lambda s: tuple(int(v) for v in s.split(",")),
-                    help="X,Y,W,H in output-window pixels")
+                    help="X,Y,W,H in scaled-picture pixels")
     ap.add_argument("--anaglyph", choices=("color", "half"),
                     help="red/cyan 3D as GT_ANAGLYPH=1 builds draw it (replaces scanlines)")
     ap.add_argument("--depth", help="VDP layer map (default: the input name with .depth.pgm)")
@@ -191,10 +199,9 @@ def main():
             image = render_overlay(width, height, pixels)
         else:
             image = render(width, height, pixels, args.scanlines, args.blend)
+        out_w, out_h = width * column_repeat(width), height * LINE_REPEAT
         if args.crop:
-            out_w, out_h, image = crop(image, args.crop)
-        else:
-            out_w, out_h = WINDOW_W, WINDOW_H
+            out_w, out_h, image = crop(image, (out_w, out_h), args.crop)
         write_png(args.output, out_w, out_h, image)
 
 

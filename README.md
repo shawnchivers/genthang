@@ -69,7 +69,8 @@ to read them all to understand the project.
 - Motorola 68000 (fx68k), Z80 (T80), VDP, YM2612 (JT12) and SN76489 (JT89)
   implementations from the MiSTer Genesis core, running at 54 MHz and locked to
   the 60 Hz HDMI frame.
-- 720p HDMI with audio. The picture is scaled to a centred 4:3 window.
+- 720p HDMI with audio. Every Genesis pixel is scaled by a whole number (3x lines), so
+  pixels stay sharp and the same size as the picture scrolls.
 - ROM browser on the TF card (`.md`, `.bin`, `.gen`, up to 4 MB) with an options
   page for resume, reset, save/load state and display settings.
 - Controller options: two Genesis 3/6-button pads on DB9 breakouts (default), or
@@ -289,9 +290,7 @@ firmware at `0x500000`); the `.fs` files are bitstream-only.
 | `genthang_nano20k_db9_flash.bin` | Two Genesis pads on DB9 breakouts (default) | Canonical J6/J5 wiring, 3.3 V only; see [dual Genesis pads](#dual-genesis-pads-db9-build) |
 | `genthang_nano20k_raw_flash.bin` | Twelve direct buttons | Handheld pinout, plus the Nano's speaker and a headphone jack; see [direct buttons](#direct-buttons-raw-build) |
 | `genthang_nano20k_raw_3btn_flash.bin` | Single-player three-button handheld | Raw pinout; port 2 reads as unplugged and **Mode** alone opens the menu |
-| `genthang_nano20k_db9_800x480_flash.bin`, `genthang_nano20k_raw_800x480_flash.bin` | Same pads, for an 800x480 TFT on a TFP401 board | Native 800x480 DVI, no HDMI audio; see [display options](#display-options) |
 | `genthang_nano20k_db9_extclk_flash.bin` | Two Genesis pads on DB9 breakouts | Genesis master clock from the board's MS5351 clock chip (53.766 MHz instead of 54 MHz): closer pitch and a ~1 us frame-lock pause. **Set the clock first**, see [master clock](#optional-master-clock-from-the-ms5351); without it the board shows nothing |
-| `genthang_nano20k_db9_selectable_flash.bin`, `genthang_nano20k_raw_selectable_flash.bin` | Same pads, with a menu-selectable display (opt-in `GT_VIDEO=selectable` build, not in default releases) | **LCD**, **TV (720p)** or **TV (1080i games)**; the menu always stays 720p. See [display options](#display-options) |
 
 The wiring must match the image you flash. A mismatched image reads the wrong pins.
 
@@ -502,7 +501,7 @@ The Options page opens first when you call up the menu during a game:
 - **Scanlines**: off, 25 %, 50 % (in `GT_ANAGLYPH=1` builds: **3D (red/cyan)**: off, color, half)
 - **Composite blend**: off, on
 - **Video output**: HDMI, or DVI with audio on the line-out jack only (see [display options](#display-options))
-- **Display**: TV (720p, default), or LCD; optional selectable builds also offer TV (1080i games)
+- **Display**: TV (default) or 4:3 LCD
 - **Brightness**: 100 % (default), 75 %, 50 %, 25 % (raw build only)
 
 The running firmware version is shown below the **GEN THANG** title on every menu page.
@@ -515,11 +514,31 @@ itself, nor does brightness; video output and display apply to the menu too.
 
 ### Display options
 
-The menu draws at 256x224 and the game at 320x224 or 256x224, both scaled into the
-same centred 960x720 (4:3) window inside the 1280x720 HDMI frame by default. Two
-post-processing options are applied by the HDMI scaler:
+Gen Thang always scales by whole numbers: every Genesis pixel becomes an exact block of
+screen pixels, so fine detail keeps its shape as a game scrolls. Each Genesis line is 3
+lines of the 1280x720 HDMI picture:
 
-- **Scanlines** dims the lower half of each Genesis line by 25 % or 50 %. It is
+| Source | TV (default) | 4:3 LCD |
+|---|---|---|
+| 224 lines (most games, and the menu) | 672 lines, with 24-line black bars top and bottom | same |
+| 240 lines (V30 mode) | 720 lines, full height | same |
+| 320-wide games | 3x = 960, centred | 4x = 1280, full width |
+| 256-wide games and the menu | 4x = 1024, centred | 5x = 1280, full width |
+
+On a TV, 256-wide pixels are really 1.25x wider than 320-wide ones and 4x is the
+nearest whole step, so the picture is about 7 % wider than 4:3 (256-wide games about
+14 %), a deliberate trade for sharp, stable pixels.
+
+Some games scroll in a way no scaler can smooth. X-Men, for example, moves its levels
+4 pixels every second frame (30 times a second) over rock and stone textures made of
+one-pixel dither, which on a sharp display can look like the texture crawls or
+flickers as it moves; a CRT over composite video blurs the dither away. Gen Thang draws
+these frames pixel for pixel like the BlastEm reference. **Composite blend** (below)
+softens such dither the way a composite cable does.
+
+These options are applied by the HDMI scaler:
+
+- **Scanlines** dims the last of each Genesis line's three screen lines by 25 % or 50 %. It is
   skipped when the Genesis itself uses interlace, independently of the HDMI output mode.
 - **3D (red/cyan)**, only in builds made with `GT_ANAGLYPH=1` (see
   [Build from source](#build-from-source)), takes the place of scanlines and turns the game
@@ -556,55 +575,14 @@ picture stage broke audio and game loading on the handheld.)
 display pulses or flickers on mid and dark tones: on an LG 50PN6500 plasma, any HDMI
 data island made the picture pulse regardless of its contents, and DVI was stable.
 
-**Display** chooses **TV** (720p by default, the centred 4:3 window) or **4:3 LCD**.
-Use LCD mode for a 640x480 panel/controller such as the PCB800850 that squeezes
-the entire 1280x720 input onto its 4:3 panel. It expands the game and menu across
-the full input width (the leftmost 3 pixels stay black), removing the built-in side bars so the controller's
-downscaling restores the intended proportions. On a normal 16:9 TV this mode
-looks stretched; switch back to TV there. HDMI timing stays at 720p60, and no
-extra framebuffer is used. Changes take effect at a frame boundary and are
-saved to `GENTHANG.CFG`; settings from older versions still load with TV mode.
-
-**Optional three-mode build:** `GT_VIDEO=selectable ./build.sh` offers **LCD**,
-**TV (720p)** and **TV (1080i games)** in the same Display menu. LCD retains the 720p
-panel-controller scaling (full-width 4:3 squeeze) described above, in both the menu
-and games; it is not a directly wired LCD output or native 800x480. TV (1080i games) sends
-1920x1080 interlaced HDMI at 60 fields / 30 complete frames per second during gameplay, with a
-centred 1440-pixel-wide 4:3 picture. Each new Genesis frame is scaled into a
-540-line field (bob-style scaling, not a native 1080-line game framebuffer).
-The menu is always shown at 720p, so a display that cannot show 1080i can still be
-rescued: open the menu (Mode+Start, or Start+A+B+C on a 3-button pad) and pick
-another Display mode. Leaving the menu switches to 1080i; opening it returns to 720p.
-The two TV modes share the 74.25 MHz pixel clock and the existing 32-line buffer.
-Mode changes wait for a complete output-frame boundary; HDMI audio and the
-independent DVI option remain available. The TV may briefly blank while relocking
-each time the menu opens or closes in this mode.
-Fixed-output builds ignore a saved 1080i selection while preserving it on the card.
-Default releases do not include this opt-in variant; the standard images keep fixed
-720p. Build it from the latest source with `GT_VIDEO=selectable ./build.sh` or
-`VARIANTS="db9_selectable raw_selectable" ./release.sh`.
-Issued selectable images have been tested on hardware, but a display must support
-1080i to use that mode.
-
-For reference, historical fit measurements for the 1.9.5 selectable builds show zero negative
-setup/hold slack and every clock above its target, using the official feature set
-(ladder audio on; adaptive blend, core switching and serial upload off):
-
-| Variant | Logic slots | CLS | BSRAM | Pixel clock (needs 74.25 MHz) |
-|---|---|---|---|---|
-| `db9_selectable` | 20,601/20,736 (135 spare) | 10,354/10,368 (14 spare) | 43/46 | 79.396 MHz |
-| `raw_selectable` (with brightness) | 20,120/20,736 (616 spare) | 10,249/10,368 (119 spare) | 43/46 | 99.313 MHz |
-
-The same HDMI savings also free room in the fixed-output images: the 1.9.5 DB9 720p
-build uses 20,158 logic slots and 10,255 CLS, against 20,623 and 10,367 in 1.9.4.
-Other feature combinations need their own fit and timing checks.
-
-**Bare TFT panels behind a DVI/HDMI decoder board** (such as the Adafruit TFP401
-with an 800x480 40-pin TFT) have no scaler, so they cannot show 720p at all. Build
-the `GT_VIDEO=800x480` variant (`genthang_nano20k_<pad>_800x480.fs`) for them. It
-outputs native 800x480 at 59.9 Hz (CVT timing, 29.7 MHz pixel clock), always as DVI
-because the TFP401 cannot receive audio, so use the line-out jack for sound. TV mode
-shows a centred 640x480 4:3 window; 4:3 LCD mode fills the full 800 width.
+**Display** chooses **TV** (default) or **4:3 LCD**. Use LCD mode for a 640x480
+panel/controller such as the PCB800850 that squeezes the entire 1280x720 input onto its
+4:3 panel. It widens the game and menu to exactly the full 1280-pixel input width (4x for
+320-wide games, 5x for 256-wide and the menu), removing the side bars so the
+controller's downscaling restores the intended proportions. On a normal 16:9 TV this
+mode looks stretched; switch back to TV there. HDMI timing stays at 720p60 in both
+modes, and no extra framebuffer is used. Changes take effect at a frame boundary and are
+saved to `GENTHANG.CFG`; settings from older versions load with TV mode.
 
 <p align="center">
   <img src="docs/images/composite-blending-options.jpg" width="820"
@@ -695,12 +673,9 @@ cd genthang
 ./build.sh                        # impl/pnr/genthang_nano20k_db9.fs, dual DB9 build
 GT_LADDER=0 ./build.sh            # custom clean-output audio build
 GT_PAD=raw ./build.sh             # twelve direct buttons + Nano speaker (handheld pinout)
-GT_VIDEO=800x480 ./build.sh       # native 800x480 DVI for a bare TFT on a TFP401 board
-GT_VIDEO=selectable ./build.sh    # LCD / TV (720p) / TV (1080i) in one image (*_selectable)
 GT_PAD=raw GT_3BTN=1 ./build.sh   # 3-button handheld (*_3btn): no player 2, Mode alone opens the menu
 GT_PICTURE=0 GT_PAD=raw ./build.sh  # raw build without the brightness option
-./release.sh                      # default variants (db9, raw, raw_3btn, *_800x480) + flash images + tarball
-VARIANTS="db9_selectable" ./release.sh release-display  # just the DB9 display-selector image
+./release.sh                      # default variants (db9, raw, raw_3btn, db9_extclk) + flash images + tarball
 ```
 
 `GT_PAD` (`db9`, `raw`) selects the supported pad ports in `src/mdtang_top.sv`, through
@@ -714,8 +689,8 @@ pad (Mode, X, Y and Z are not passed to games), port 2 reads as unplugged, and M
 the core ID register. Output names get a `_3btn` suffix.
 `GT_ANAGLYPH=1` replaces the scanline option with red/cyan anaglyph 3D (see
 [display options](#display-options)); output names get a `_3d` suffix and `release.sh`
-builds it with `VARIANTS="db9_3d raw_3d"`. It uses no extra BSRAM: DB9 720p fits at
-99 % logic and 100 % CLS, raw at 98 % / 99 %, both without negative slack. The
+builds it with `VARIANTS="db9_3d raw_3d"`. It uses no extra BSRAM: DB9 and raw 720p both fit
+at 99 % logic and 100 % CLS, without negative slack. The
 firmware reads it from bit 22 of the core ID register.
 `GT_SERIAL_UPLOAD=1` adds the iosys UART for USB serial uploads. It is off by default
 to leave logic headroom; custom combinations need their own fit and timing checks. `GT_PICTURE`
@@ -727,14 +702,17 @@ distributed RAM at the cost of a slightly slower menu CPU.
 The defaults are `GT_LADDER=1`, `GT_NO_ADAPTIVE=1` and `GT_NO_CORE_SWITCH=1`.
 JT12's YM2612 Model 1 DAC ladder distortion is enabled, while adaptive blending and
 runtime core switching are omitted. Normal blend OFF/ON and scanlines remain.
-`GT_VIDEO=selectable` additionally exposes the three-mode Display selector
-(core ID bit 21, video option bit 6 for 1080i); other builds retain fixed timing.
+The 1080i (`GT_VIDEO=selectable`) and 800x480 (`GT_VIDEO=800x480`) builds were removed
+after 1.9.8; output is always 720p. Core ID bit 21 and video option bits 6-7 are unused.
+The HDMI encoder files keep their generic, tied-off interlace input and 800x480 timing
+table, because rewriting them made the encoder about 60 LUTs larger for identical output.
 HDMI packet ECC reuses the transmitted payload-bit multiplexers, and the TMDS
 encoder stores half-disparity (the full value is always even) and shares its
 inversion logic. These reduce logic use without changing transmitted symbols.
-`make -C verilator display-modes` checks both fixed-output profiles, all three
-selectable modes, half-line field timing, scaling, AVI checksums, packet ECC and
-TMDS symbols against independent references.
+`make -C verilator display-modes` checks the 720p raster, AVI checksums, DVI, packet
+ECC and TMDS symbols against independent references, and checks every pixel the HDMI
+encoder sends for TV and LCD with 320/256-wide games, 224/240 lines, the menu and
+scanlines against its exact Genesis source.
 Each flag accepts `0` or `1` for custom builds; changing the feature set requires a
 fresh placement and timing check. `release.sh` explicitly fixes the official
 feature set for every variant regardless of caller environment.
@@ -784,13 +762,12 @@ The design nearly fills the Nano 20K's FPGA. Release builds use timing-priority
 placement and timing-directed routing. Post-route timing for this release has zero
 negative setup and hold slack:
 
-| Variant | `clk_sys` Fmax (needs 54.0 MHz) | `clk_z80` Fmax (needs 27.0 MHz) | `hclk` Fmax (720p needs 74.25 MHz; 800x480 needs 29.7 MHz) |
+| Variant | `clk_sys` Fmax (needs 54.0 MHz) | `clk_z80` Fmax (needs 27.0 MHz) | `hclk` Fmax (needs 74.25 MHz) |
 |---|---|---|---|
-| `db9` | 63.534 MHz | 44.117 MHz | 76.879 MHz |
-| `raw` | 57.783 MHz | 50.044 MHz | 82.740 MHz |
-| `raw_3btn` | 62.023 MHz | 47.732 MHz | 80.840 MHz |
-| `db9_800x480` | 65.307 MHz | 46.219 MHz | 71.688 MHz |
-| `raw_800x480` | 63.952 MHz | 45.457 MHz | 82.323 MHz |
+| `db9` | 62.903 MHz | 45.581 MHz | 87.516 MHz |
+| `raw` | 64.413 MHz | 45.898 MHz | 91.231 MHz |
+| `raw_3btn` | 63.345 MHz | 45.036 MHz | 90.811 MHz |
+| `db9_extclk` (needs 53.766 / 26.883 MHz) | 61.362 MHz | 43.435 MHz | 89.104 MHz |
 
 Every release build is rejected if a clock misses its target or the timing report
 contains negative setup or hold slack.

@@ -1,8 +1,6 @@
 # Gowin build for Gen Thang on the Tang Nano 20K (GW2AR-18C)
 #   ./build.sh                -> impl/pnr/genthang_nano20k_db9.fs, two Genesis pads
 #   GT_PAD=raw ./build.sh     -> 12 direct buttons, handheld pinout + speaker amp
-#   GT_VIDEO=800x480 ./build.sh -> native 800x480 DVI for a bare TFT on a TFP401 board (*_800x480.fs)
-#   GT_VIDEO=selectable ./build.sh -> menu-selectable LCD / TV 720p / TV 1080i (*_selectable.fs)
 #   GT_PICTURE=0|1            -> colour mode / brightness menu (default: 1 for raw, 0 for db9)
 #   GT_ANAGLYPH=1 ./build.sh  -> red/cyan anaglyph 3D menu option instead of scanlines (*_3d.fs)
 
@@ -29,8 +27,6 @@ foreach feature {GT_LADDER GT_NO_ADAPTIVE GT_NO_CORE_SWITCH} {
     }
     puts "$feature=[set [string tolower $feature]]"
 }
-if {$video eq "800x480"} { puts $f "`define VIDEO_800X480" }
-if {$video eq "selectable"} { puts $f "`define VIDEO_SELECTABLE" }
 if {$picture} { puts $f "`define PICTURE_OPTS" }
 if {$ext_mclk} { puts $f "`define GT_EXT_MCLK" }
 puts "GT_EXT_MCLK=$ext_mclk"
@@ -54,12 +50,8 @@ if {$ext_mclk} {
     add_file -type cst $pad_cst
 }
 set nosound [expr {[info exists ::env(GT_NO_SOUND)] && $::env(GT_NO_SOUND) eq "1"}]
-if {$nosound || $video ne "720p" || $ext_mclk} {
+if {$nosound || $ext_mclk} {
     set fi [open src/mdtang.sdc r]; set sdc [read $fi]; close $fi
-    if {$video eq "800x480"} {
-        # 148.5MHz 5x pixel clock (29.7MHz pixel)
-        set sdc [string map {"-period 2.6936 -waveform {0 1.347}" "-period 6.734 -waveform {0 3.367}"} $sdc]
-    }
     if {$ext_mclk} {
         # 53.766MHz master clock from the MS5351 (pin 10) instead of 54MHz
         set sdc [string map {"-period 18.518 -waveform {0 9.26}" "-period 18.599 -waveform {0 9.30}"} $sdc]

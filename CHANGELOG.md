@@ -6,6 +6,24 @@ is explicitly experimental, feature-flagged or deprecated.
 
 ## Unreleased
 
+- **Whole-number scaling only.** Every Genesis pixel is now an exact block of screen
+  pixels: 3 screen lines per Genesis line, and 320-wide games 3x / 256-wide games and the
+  menu 4x across in TV mode. Before, 224 lines were stretched to 720 (a mix of 3- and
+  4-line rows) and 256-wide games 3.75x across, so fine detail changed shape as it
+  scrolled. 224-line games now have 24-line black bars; the TV picture is about 7 % wider
+  than 4:3. **4:3 LCD** mode is whole-number too: 4x (320-wide) or 5x (256-wide and the
+  menu), exactly the full 1280-pixel width, so it no longer leaves 3 black columns at the
+  left. Scanlines dim one of each Genesis line's three screen lines. The scaler is now a
+  pair of small repeat counters instead of fractional accumulators.
+- Investigated X-Men's "flickering" rocks: the game itself scrolls 4 pixels every second
+  frame over one-pixel dither, which looks like crawling on a sharp display. Gen Thang's
+  core matches BlastEm pixel for pixel over 80 scrolling frames; Composite blend softens it.
+- The core is now released for each frame at the end of the previous frame's last line,
+  just before full-width LCD mode starts reading line 0.
+- Removed the 800x480 (`GT_VIDEO=800x480`, `*_800x480`) images and the optional 1080i
+  (`GT_VIDEO=selectable`, `*_selectable`) builds; output is always 720p60. A card saved
+  with TV (1080i games) loads as TV. Core ID bit 21 and video option bits 6-7 are unused.
+  The HDMI encoder files are unchanged.
 - New optional `GT_ANAGLYPH=1` build (`*_3d` images, `VARIANTS="db9_3d raw_3d"` in
   `release.sh`) with a red/cyan anaglyph 3D menu option in place of scanlines (off,
   color, half). The VDP now reports the layer of every pixel; it is reduced to far

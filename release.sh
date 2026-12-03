@@ -3,13 +3,10 @@
 #   genthang_nano20k_<variant>.fs          bitstream only (SRAM load with Gowin Programmer)
 #   genthang_nano20k_<variant>_flash.bin   bitstream + menu firmware for SPI flash address 0
 #   SHA256SUMS, genthang-v<VERSION>.tar.gz
-# Variants: db9 (default) and raw, each also as <pad>_800x480 (GT_VIDEO=800x480, native
-# 800x480 DVI for bare TFT panels on a TFP401 board). Raw has its own handheld pinout.
+# Variants: db9 (default), raw (handheld pinout) and raw_3btn.
 # db9_extclk (GT_EXT_MCLK=1): Genesis master clock from the MS5351 at 53.766MHz; the board
 # must first run `pll_clk O0=53766K -s` on the BL616 console.
-# Optional (not built by default): db9_selectable and raw_selectable (GT_VIDEO=selectable:
-# LCD / TV 720p / TV 1080i games), e.g. VARIANTS="db9_selectable" ./release.sh, and db9_3d and
-# raw_3d (GT_ANAGLYPH=1: red/cyan anaglyph 3D menu option in place of scanlines).
+# Optional (not built by default): db9_3d and raw_3d (GT_ANAGLYPH=1: red/cyan anaglyph 3D menu option in place of scanlines).
 # usage: ./release.sh [outdir]      VARIANTS="db9" ./release.sh   for a subset
 #        PACKAGE_ONLY=1 ./release.sh   re-pack the tarball from the images already in outdir
 # A variant that misses its clock targets or leaves negative slack fails the release.
@@ -21,18 +18,12 @@ mkdir -p "$OUT"
 if [ -z "${PACKAGE_ONLY:-}" ]; then
 rm -f "$OUT"/genthang_nano20k_*.fs "$OUT"/genthang_nano20k_*_flash.bin "$OUT"/SHA256SUMS
 
-for variant in ${VARIANTS:-db9 raw raw_3btn db9_800x480 raw_800x480 db9_extclk}; do
+for variant in ${VARIANTS:-db9 raw raw_3btn db9_extclk}; do
     case $variant in
         raw|db9)        pad=$variant; video=720p; pinout=stock; name=$variant; base=genthang_nano20k_$variant ;;
         raw_3btn)       pad=raw; video=720p; pinout=stock; name=$variant; base=genthang_nano20k_$variant ;;
-        raw_800x480|db9_800x480)
-                        pad=${variant%_800x480}; video=800x480; pinout=stock; name=$variant
-                        base=genthang_nano20k_$variant ;;
         db9_extclk)     pad=db9; video=720p; pinout=stock; name=$variant; base=genthang_nano20k_$variant ;;
         raw_3d|db9_3d)  pad=${variant%_3d}; video=720p; pinout=stock; name=$variant; base=genthang_nano20k_$variant ;;
-        raw_selectable|db9_selectable)
-                        pad=${variant%_selectable}; video=selectable; pinout=stock; name=$variant
-                        base=genthang_nano20k_$variant ;;
         *) echo "unknown variant: $variant" >&2; exit 2 ;;
     esac
     echo "== $variant (GT_PAD=$pad GT_VIDEO=$video GT_PINOUT=$pinout)"

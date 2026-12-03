@@ -2,12 +2,15 @@
 // Based on framebuffer_sync.sv from SNESTang / MDTang (nand2mario, 2024, GPL-3.0);
 // modified for Gen Thang (scanlines or anaglyph 3D, composite blend, Genesis DAC table).
 //
-// This module takes RGB pixel input, buffers 16 lines of the video in BRAM, 
-// then upscales and output the video in 720p HDMI format.
-// TV mode centers a 4:3 window; LCD mode fills the input of a 4:3 panel controller.
-// LCD800=1 outputs native 800x480 DVI instead, for bare TFT panels behind a TFP401
-// (which has no scaler): TV = centred 640x480, LCD = full 800 width.
-// SELECTABLE=1 adds 1080i60: one 540-line field per Genesis frame, no full-frame RAM.
+// This module takes RGB pixel input, buffers 32 lines of the video in BRAM,
+// then upscales and outputs the video as 720p60 HDMI.
+//
+// Scaling is whole-number only, so every Genesis pixel is an exact block of screen pixels and
+// scrolling detail never changes shape: 3 screen lines per Genesis line (240 lines fill 720;
+// 224-line pictures and the menu are 672 lines between 24-line black bars) and
+//   TV:  320-wide 3x (960), 256-wide and the menu 4x (1024), centred
+//   LCD: 320-wide 4x, 256-wide and the menu 5x, both exactly the full 1280 width, for 4:3
+//        panel controllers that squeeze the whole 1280x720 input onto the panel
 //
 // ANAGLYPH=1 (GT_ANAGLYPH builds) replaces scanlines with red/cyan anaglyph 3D (video_opt[1:0]),
 // applied as pixels are written: each eye's view shifts every layer by an amount based on its
@@ -22,15 +25,13 @@ module framebuffer #(
     parameter HEIGHT = 240,         // max frame height (<=720)
     parameter COLOR_BITS = 4,       // bits per RGB color channel
     parameter BUFFER_LINES = 32,    // power-of-two line ring, must exceed core lead over HDMI
-    parameter LCD800 = 0,           // 1 = 800x480 output (29.7MHz pixel clock, DVI only)
-    parameter SELECTABLE = 0,       // 1 = runtime 720p / 1080i, sharing the 74.25MHz clock
     parameter ADAPTIVE_BLEND = 1,   // 0 = composite blend off/on only
     parameter PICTURE_OPTS = 0,     // 1 = brightness (video_opt[9:8]) for games, GT_PICTURE builds
     parameter ANAGLYPH = 0          // 1 = anaglyph 3D (video_opt[1:0]) instead of scanlines, GT_ANAGLYPH builds
 )(
 	input clk,                      // megadrive clock
 	input resetn,
-	input clk_pixel,                // 74.25Mhz pixel clock (29.7MHz with LCD800)
+	input clk_pixel,                // 74.25Mhz pixel clock
 	input clk_5x_pixel,             // 5x pixel clock
 
     // video signals
@@ -56,7 +57,7 @@ module framebuffer #(
     output [7:0] overlay_x,
     output [7:0] overlay_y,
     input [14:0] overlay_color,     // BGR5
-    input [9:0] video_opt,          // scanlines or 3D [1:0], blend [3:2], DVI [4], LCD [5], 1080i [6], dim [9:8]
+    input [9:0] video_opt,          // scanlines or 3D [1:0], blend [3:2], DVI [4], LCD [5], dim [9:8]
 
     input [15:0] audio_left,        // audio sample
     input [15:0] audio_right,
@@ -68,18 +69,11 @@ module framebuffer #(
 	output [2:0] tmds_d_p
 );
 
-localparam CLKFRQ = LCD800 ? 29700 : 74250;
-reg tv1080 = 1'b0;
-wire [10:0] screen_w = LCD800 ? 11'd800 : SELECTABLE && tv1080 ? 11'd1920 : 11'd1280;
-wire [9:0] screen_h = LCD800 ? 10'd480 : SELECTABLE && tv1080 ? 10'd540 : 10'd720;
-wire [10:0] tv_w = LCD800 ? 11'd640 : SELECTABLE && tv1080 ? 11'd1440 : 11'd960;
-wire [10:0] tv_begin = LCD800 ? 11'd79 : SELECTABLE && tv1080 ? 11'd239 : 11'd159;
-localparam H_BITS = SELECTABLE ? 12 : 11;
+localparam CLKFRQ = 74250;
 
 // video stuff
-wire [H_BITS-1:0] cx /* xsynthesis syn_keep=1 */;
+wire [10:0] cx /* xsynthesis syn_keep=1 */;
 wire [9:0] cy  /* xsynthesis syn_keep=1 */;
-wire field;
 
 //
 // BRAM frame buffer
@@ -183,8 +177,10 @@ frame_sync sync (
     .clk(clk), .resetn(resetn), .x(x), .y(y), .hdmi_first_line(hdmi_first_line),
     .pause_core(pause_core)
 );
+// The core is released just before the scaler starts reading line 0 (full-width LCD mode
+// reads it from the last clock of the frame's last row), so line 0 is always complete.
 always @(posedge clk_pixel) begin
-    if (cy == 0 && cx >= tv_begin + 1)                  // start position of 4:3 frame/field
+    if (cy == 10'd749 && cx >= 11'd1560)
         hdmi_first_line <= 1;
     else
         hdmi_first_line <= 0;
@@ -216,70 +212,64 @@ end
 //
 reg [23:0] rgb;             // actual RGB output
 reg active                  /* xsynthesis syn_keep=1 */;
-reg [10:0] xcnt             /* xsynthesis syn_keep=1 */;
-reg [10:0] ycnt             /* xsynthesis syn_keep=1 */;                  // fractional scaling counters
-reg [9:0] cy_r;
 assign overlay_x = xx;
 assign overlay_y = yy;
 reg lcd = 1'b0;
-// LCD mode starts at cx=2, once yy has advanced for the new line (cy_r lags cy by one
-// cycle), and spans the remaining screen_w-3 pixels.
-wire [10:0] window_width = lcd ? screen_w - 11'd3 : tv_w;
-wire [10:0] xbegin = lcd ? 11'd2 : tv_begin;
-wire [10:0] xend = lcd ? screen_w - 11'd1 : tv_begin + tv_w;
+// The screen shows each read one cycle after it is issued (rgb is registered here and in
+// hdmi.sv), so a window whose first screen column is C begins reading at cx = C - 1. Full-width
+// LCD reads therefore begin on the last clock of the previous row, so the next row's yy, line
+// repeat and bar state are set up at the end of each row's active part (cx = 1280).
+wire h32 = overlay || !width[6];                // 256-wide source or menu (320 has bit 6 set)
+wire bars = overlay || !height[4];              // 224 lines (240 has bit 4 set)
+wire [2:0] hlast = lcd ? (h32 ? 3'd4 : 3'd3) : (h32 ? 3'd3 : 3'd2);   // repeats - 1
+wire at_xbegin = lcd ? cx == 11'd1649 : h32 ? cx == 11'd127 : cx == 11'd159;
+wire at_xend = lcd ? cx == 11'd1279 : h32 ? cx == 11'd1151 : cx == 11'd1119;
+reg [2:0] hsub;                 // repeat of the current Genesis pixel
+reg [1:0] vsub;                 // which of the 3 screen lines of the current Genesis line
+reg vact = 1'b1;                // the line is inside the picture (not a bar)
 
-// address calculation
-// Assume the video occupies fully on the Y direction, we are upscaling the video by `SCREEN_H/height`.
-// xcnt and ycnt are fractional scaling counters.
 always @(posedge clk_pixel) begin
-    reg active_t;
-    reg [10:0] xcnt_next;
-    reg [10:0] ycnt_next;
-    xcnt_next = xcnt + (overlay ? 256 : width);
-    ycnt_next = ycnt + (overlay ? 224 : height);
-
-    active_t = 0;
-    if (cx == H_BITS'(xbegin)) begin
-        active_t = 1;
+    if (at_xbegin) begin                // xx is already 0 for the first read
         active <= 1;
-    end else if (cx == H_BITS'(xend)) begin
-        active_t = 0;
-        active <= 0;
-    end
-
-    if (active_t | active) begin        // increment xx
-        xcnt <= xcnt_next;
-        if (xcnt_next >= window_width) begin
-            xcnt <= xcnt_next - window_width;
-            xx <= xx + 1;
+        hsub <= 3'd1;
+    end else begin
+        if (at_xend)
+            active <= 0;
+        if (active) begin
+            if (hsub == hlast) begin
+                hsub <= 0;
+                xx <= xx + 1'd1;
+            end else
+                hsub <= hsub + 1'd1;
         end
     end
 
-    cy_r <= cy;
-    if (cy[0] != cy_r[0]) begin         // increment yy at new lines
-        ycnt <= ycnt_next;
-        if (ycnt_next >= {1'b0, screen_h}) begin
-            ycnt <= ycnt_next - {1'b0, screen_h};
-            yy <= yy + 1;
-        end
-    end
-
-    if (cx == 0) begin
+    if (cx == 11'd1280) begin           // set up the next row
         xx <= 0;
-        xcnt <= 0;
+        if (cy == 10'd749) begin        // next row is the frame's first
+            vact <= !bars;
+            yy <= 0;
+            vsub <= 0;
+        end else if (bars && cy == 10'd23) begin
+            vact <= 1;
+            yy <= 0;
+            vsub <= 0;
+        end else begin
+            if (bars && cy == 10'd695)
+                vact <= 0;
+            if (vsub == 2'd2) begin
+                vsub <= 0;
+                yy <= yy + 1'd1;
+            end else
+                vsub <= vsub + 1'd1;
+        end
     end
-    
-    if (cy == 0) begin
-        yy <= 0;
-        ycnt <= 0;
-    end 
-
 end
 
 // calc rgb value to hdmi
 // Game pixels go through MiSTer's measured Genesis DAC table. Blend averages each pixel
 // with the one to its left (composite dither blending; adaptive = only where the VDP
-// flags transparency dither). Scanlines dim the lower half of each Genesis line.
+// flags transparency dither). Scanlines dim the last of each Genesis line's three screen lines.
 reg [9:0] opt_s1, opt_s2;
 reg ov_s1 = 1'b1, ov_s2 = 1'b1;
 reg il_s1, il_s2;
@@ -295,7 +285,7 @@ always @(posedge clk_pixel) begin
     ov_s2 <= ov_s1;
     il_s1 <= interlace;
     il_s2 <= il_s1;
-    scan <= !ANAGLYPH && ycnt >= {2'b0, screen_h[9:1]} && !il_s2;   // 3D builds have no scanlines
+    scan <= !ANAGLYPH && vsub == 2'd2 && !il_s2;   // 3D builds have no scanlines
     xx_r <= xx;
     xx_px <= xx_r;
     rdata_r <= mem_portB_rdata[COLOR_WIDTH-1:0];
@@ -362,12 +352,12 @@ wire [23:0] picture_rgb = overlay
        chan(mem_portB_rdata[0            +: COLOR_BITS], left_px[0            +: COLOR_BITS], do_blend, dim)};
 
 always @(posedge clk_pixel)
-    rgb <= active ? picture_rgb : 24'h000000;
+    rgb <= active && vact ? picture_rgb : 24'h000000;
 
 // HDMI output.
 logic[2:0] tmds;
 
-localparam VIDEOID = LCD800 ? 0 : 4;    // 0 = custom 800x480 timing in hdmi.sv
+localparam VIDEOID = 4;                 // 720p60
 localparam VIDEO_REFRESH = 60.0;
 localparam COLLEN = 80;
 localparam AUDIO_BIT_WIDTH = 16;
@@ -376,18 +366,14 @@ localparam AUDIO_BIT_WIDTH = 16;
 // whenever data islands are present. Switch only at a frame start.
 reg dvi = 1'b0;
 always @(posedge clk_pixel)
-    if (cx == 0 && cy == 0 && !field) begin
-        dvi <= LCD800 ? 1'b1 : opt_s2[4];     // a TFP401 is a DVI receiver
+    if (cx == 0 && cy == 0) begin
+        dvi <= opt_s2[4];
         lcd <= opt_s2[5];
-        // 1080i applies only to gameplay: the menu always returns to 720p so an
-        // incompatible display can still be rescued. LCD stays 720p 4:3 throughout.
-        tv1080 <= SELECTABLE && opt_s2[6] && !opt_s2[5] && !ov_s2;
     end
 
 hdmi #( .VIDEO_ID_CODE(VIDEOID), 
-        .SELECTABLE(SELECTABLE),
-        .BIT_WIDTH(H_BITS),
-        .DVI_OUTPUT(LCD800),
+        .BIT_WIDTH(11),                 // as in all earlier builds
+        .DVI_OUTPUT(0),
         .VIDEO_REFRESH_RATE(VIDEO_REFRESH),
         .IT_CONTENT(1),
         .AUDIO_RATE(AUDIO_RATE), 
@@ -402,8 +388,8 @@ hdmi( .clk_pixel_x5(clk_5x_pixel),
         .reset(1'b0),
         .audio_sample_word(audio_sample_word),
         .dvi_mode(dvi),
-        .interlace_mode(tv1080),
-        .field(field),
+        .interlace_mode(1'b0),          // the encoder's optional 1080i support is unused
+        .field(),
         .tmds(tmds), 
         .tmds_clock(),
         .cx(cx), 

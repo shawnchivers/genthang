@@ -97,11 +97,7 @@ gowin_pll_sys pll_sys (
 `endif .clkout(clk_sys), .clkoutp(O_sdram_clk), .clkoutd(clk_z80), .lock(pll_sys_lock)
 );
 
-`ifdef VIDEO_800X480
-gowin_pll_hdmi #(.IDIV(1), .FBDIV(10), .ODIV(4)) pll_hdmi (
-`else
 gowin_pll_hdmi pll_hdmi (
-`endif
    .clkin(sys_clk), .clkout(hclk5), .lock(pll_hdmi_lock));
 
 CLKDIV #(.DIV_MODE(5)) hdmi_div5 (
@@ -240,16 +236,11 @@ always @(posedge clk_sys) begin
 end
 
 // 720p reads a 224-line frame ~11% slower than the core writes it, so the core runs
-// up to ~25 lines ahead by the bottom of the frame: the ring needs 32 lines.
+// up to ~22 lines ahead by the bottom of the frame (3 screen lines per Genesis line after a
+// 24-line bar for 224-line pictures; ~13 for 240 lines): the ring needs 32 lines.
 framebuffer #(.WIDTH(320), .HEIGHT(240), .COLOR_BITS(4), .BUFFER_LINES(32)
 `ifdef GT_NO_ADAPTIVE
     , .ADAPTIVE_BLEND(0)
-`endif
-`ifdef VIDEO_800X480
-    , .LCD800(1)
-`endif
-`ifdef VIDEO_SELECTABLE
-    , .SELECTABLE(1)
 `endif
 `ifdef PICTURE_OPTS
     , .PICTURE_OPTS(1)

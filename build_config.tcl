@@ -15,7 +15,8 @@ if {$pinout ne "stock"} {
 }
 set video 720p
 if {[info exists ::env(GT_VIDEO)] && $::env(GT_VIDEO) ne ""} { set video $::env(GT_VIDEO) }
-if {[lsearch -exact {720p selectable 800x480} $video] < 0} { error "GT_VIDEO must be 720p, selectable or 800x480" }
+# Output is always 720p60; the 1080i (selectable) and 800x480 builds were removed.
+if {$video ne "720p"} { error "GT_VIDEO=$video was removed; Gen Thang outputs 720p only" }
 
 # Colour mode and brightness menu: on for the raw handheld build, off for DB9 (no room left)
 # Brightness (shares the scanline dimmer): on for raw, off for db9 (no logic to spare)

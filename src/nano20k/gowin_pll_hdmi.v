@@ -1,7 +1,6 @@
 // HDMI pixel clock PLL for Tang Nano 20K (GW2AR-18C)
 // 27MHz in -> 371.25MHz out (5x 720p pixel clock). Divide by 5 (CLKDIV) in top
-// to get the 74.25MHz pixel clock. The 800x480 build overrides the dividers for
-// 148.5MHz = 27 * 11 / 2 (29.7MHz pixel clock, VCO 594MHz).
+// to get the 74.25MHz pixel clock.
 //
 // Based on snestang/src/pllr/gowin_pll_hdmi.v from SNESTang (proven on GW2AR-18C).
 module gowin_pll_hdmi #(parameter IDIV = 3, parameter FBDIV = 54, parameter ODIV = 2) (clkout, lock, clkin);

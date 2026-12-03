@@ -79,7 +79,7 @@ module picture_modes_tb;
         force threed.active = active_test;
         force threed.mem_portB_rdata = sample[11:0];
         force threed.left_px = left_sample;
-        force threed.ycnt = scan_test ? 11'd700 : 11'd0;   // a scanline row on a 720-line screen
+        force threed.vsub = scan_test ? 2'd2 : 2'd0;       // the scanline row of a Genesis line
     endtask
 
     reg [23:0] want_threed;
@@ -100,7 +100,7 @@ module picture_modes_tb;
         for (int scan = 0; scan < 3; scan++)
         for (int row = 0; row < 2; row++)
         for (int flagged = 0; flagged < 2; flagged++) begin
-            options = 10'((bright << 8) | (3 << 6) | (blend << 2) | scan);  // colour bits ignored
+            options = 10'((bright << 8) | (1 << 6) | (blend << 2) | scan);  // unused bit 6 is ignored
             scan_test = row;
             overlay = 0;
             repeat (3) @(negedge clk);
@@ -140,15 +140,15 @@ endmodule
 
 // HDMI encoding and board buffers are outside this RGB-path test.
 module hdmi #(
-    parameter VIDEO_ID_CODE = 4, DVI_OUTPUT = 0, VIDEO_REFRESH_RATE = 60.0, SELECTABLE = 0, BIT_WIDTH = 11,
+    parameter VIDEO_ID_CODE = 4, DVI_OUTPUT = 0, VIDEO_REFRESH_RATE = 60.0, BIT_WIDTH = 11,
     IT_CONTENT = 1, AUDIO_RATE = 48000, AUDIO_BIT_WIDTH = 16, START_X = 0, START_Y = 0
 ) (
     input clk_pixel_x5, clk_pixel, clk_audio, reset, dvi_mode, interlace_mode,
     input [23:0] rgb,
     input [AUDIO_BIT_WIDTH-1:0] audio_sample_word [1:0],
+    output field,
     output [2:0] tmds,
     output tmds_clock,
-    output field,
     output [10:0] cx,
     output [9:0] cy,
     output [10:0] frame_width,
