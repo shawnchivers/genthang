@@ -164,7 +164,8 @@ auxiliary_video_information_info_frame #(
     .VIDEO_ID_CODE(7'(VIDEO_ID_CODE)),
     .SELECTABLE(SELECTABLE),
     .IT_CONTENT(IT_CONTENT),
-    .RGB_QUANTIZATION_RANGE(2'b10)      // full range: pixels are 0-255
+    .RGB_QUANTIZATION_RANGE(2'b10),     // full range: pixels are 0-255
+    .CONTENT_TYPE(2'b11)                // with IT_CONTENT: Game, so TVs can pick low-latency game mode
 ) auxiliary_video_information_info_frame(.interlace_mode(interlace_mode), .header(headers[130]), .sub(subs[130]));
 
 

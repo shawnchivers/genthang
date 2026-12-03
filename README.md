@@ -575,6 +575,13 @@ picture stage broke audio and game loading on the handheld.)
 display pulses or flickers on mid and dark tones: on an LG 50PN6500 plasma, any HDMI
 data island made the picture pulse regardless of its contents, and DVI was stable.
 
+In HDMI mode Gen Thang tells the display that its picture is full-range RGB game
+content, so many TVs switch that input to their low-latency game mode automatically.
+TV picture processing such as motion smoothing, noise reduction and dynamic contrast can
+make fine dithered textures blink or crawl while a game scrolls, and a mismatched HDMI
+black-level (RGB range) setting makes the picture look washed out or crushed. If a TV
+does not switch on its own, select its Game or PC picture mode for that input.
+
 **Display** chooses **TV** (default) or **4:3 LCD**. Use LCD mode for a 640x480
 panel/controller such as the PCB800850 that squeezes the entire 1280x720 input onto its
 4:3 panel. It widens the game and menu to exactly the full 1280-pixel input width (4x for

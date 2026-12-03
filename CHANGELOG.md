@@ -18,6 +18,12 @@ is explicitly experimental, feature-flagged or deprecated.
 - Investigated X-Men's "flickering" rocks: the game itself scrolls 4 pixels every second
   frame over one-pixel dither, which looks like crawling on a sharp display. Gen Thang's
   core matches BlastEm pixel for pixel over 80 scrolling frames; Composite blend softens it.
+- HDMI output now marks its picture as game content (AVI InfoFrame IT content, content
+  type Game), so TVs that honour it can select their game mode automatically. No effect
+  in DVI mode, which sends no InfoFrames.
+- Known display issue: on one LED TV, the textures in X-Men's Danger Room and Savage
+  Land blink while scrolling and look washed out, while a Gigabyte monitor shows the same
+  output correctly. The Game flag did not change it on that TV.
 - The core is now released for each frame at the end of the previous frame's last line,
   just before full-width LCD mode starts reading line 0.
 - Removed the 800x480 (`GT_VIDEO=800x480`, `*_800x480`) images and the optional 1080i

@@ -92,6 +92,12 @@ module display_modes_tb;
             if (dut.cx == 100 && dut.cy == 100 && !dut.dvi) begin
                 if (dut.hdmi.true_hdmi_output.packet_picker.auxiliary_video_information_info_frame.packet_bytes[4] != 4)
                     $fatal(1, "Wrong HDMI AVI video identification code");
+                // RGB, full range (Q=10), IT content (ITC=1) of type Game (CN=11): CTA-861 PB1/PB3/PB5
+                if (dut.hdmi.true_hdmi_output.packet_picker.auxiliary_video_information_info_frame.packet_bytes[1][6:5] != 2'b00 ||
+                    dut.hdmi.true_hdmi_output.packet_picker.auxiliary_video_information_info_frame.packet_bytes[3][7] != 1'b1 ||
+                    dut.hdmi.true_hdmi_output.packet_picker.auxiliary_video_information_info_frame.packet_bytes[3][3:2] != 2'b10 ||
+                    dut.hdmi.true_hdmi_output.packet_picker.auxiliary_video_information_info_frame.packet_bytes[5][5:4] != 2'b11)
+                    $fatal(1, "AVI must say RGB, full range, IT content, Game");
                 sum = 8'h82 + 2 + 13;
                 for (int b = 0; b < 14; b++)
                     sum += int'(dut.hdmi.true_hdmi_output.packet_picker.auxiliary_video_information_info_frame.packet_bytes[b]);
