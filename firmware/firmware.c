@@ -62,6 +62,9 @@ static int order[MAX_FILES];
 static int nfiles;
 static char load_buf[1024];
 static bool game_loaded;
+static int region_mode;             // 0 auto, 1 USA, 2 Japan
+static bool cart_japan, loaded_japan;
+static uint32_t loaded_ctrl;
 static char cur_rom[1024 + NAME_LEN + 2];
 static int scanlines;               // 0 off, 1 25%, 2 50%; 3D cores: 0 off, 1 colour, 2 half colour
 static int blend;                   // composite blend 0 off, 1 on, 2 adaptive
@@ -139,7 +142,7 @@ static void apply_options() {
 
 static void load_options() {
     FIL f;
-    char c[7];
+    char c[8];
     unsigned br;
     if (f_open(&f, CFG_PATH, FA_READ) == FR_OK) {
         if (f_read(&f, c, sizeof c, &br) == FR_OK && br >= 2) {
@@ -153,6 +156,7 @@ static void load_options() {
                 if (header >= 4 && c[3] == '1') lcd = 1;
                 if (header >= 5 && c[4] >= '0' && c[4] <= '3') color_mode = c[4] - '0';
                 if (header >= 6 && c[5] >= '0' && c[5] <= '3') picture_dim = c[5] - '0';
+                if (header >= 7 && c[6] >= '0' && c[6] <= '2') region_mode = c[6] - '0';
                 prefix = br - header - 1;
                 memcpy(cur_rom, c + header + 1, prefix);
                 if (f_read(&f, cur_rom + prefix, sizeof cur_rom - 1 - prefix, &br) == FR_OK) {
@@ -169,8 +173,8 @@ static void load_options() {
 
 static void save_options() {
     FIL f;
-    char c[7] = {'0' + scanlines, '0' + blend, '0' + dvi, '0' + lcd,
-                 '0' + color_mode, '0' + picture_dim, '\n'};
+    char c[8] = {'0' + scanlines, '0' + blend, '0' + dvi, '0' + lcd,
+                 '0' + color_mode, '0' + picture_dim, '0' + region_mode, '\n'};
     unsigned bw;
     if (sd_init() != 0 || f_open(&f, CFG_PATH, FA_WRITE | FA_CREATE_ALWAYS) != FR_OK) {
         status("Cannot save settings");
@@ -363,7 +367,7 @@ static void draw_list(int page, int active) {
 // ---- ROM loading -------------------------------------------------------------------
 // Per-cartridge quirks, matched on the 8-byte serial at $183 like Genesis_MiSTer /
 // MegaDrive_MiSTer. Bits match core_ctrl's finishing write >> 9 (see md20k_core.sv).
-enum { Q_FMBUSY = 1, Q_NORAM = 2, Q_SRAM = 4, Q_SRAM00 = 8, Q_EEPROM = 16, Q_SCHAN = 32, Q_FIFO = 64 };
+enum { Q_FMBUSY = 1, Q_NORAM = 2, Q_SRAM = 4, Q_SRAM00 = 8, Q_EEPROM = 16, Q_SCHAN = 32, Q_FIFO = 64, Q_JAPAN = 128 };
 static const struct { char id[9]; unsigned char q; } quirk_ids[] = {
     {"T-081276", Q_SRAM},   {"T-81406 ", Q_SRAM},   {"T-081586", Q_SRAM},     // NFL QBC, NBA Jam TE, NFL QBC '96
     {"T-81576 ", Q_SRAM},   {"T-81476 ", Q_SRAM},                             // College Slam, Frank Thomas
@@ -377,6 +381,30 @@ static const struct { char id[9]; unsigned char q; } quirk_ids[] = {
     {"T-68?\?\?-", Q_SCHAN},                                                     // Game no Kanzume Otokuyou
     {" GM 0000", Q_SRAM00},                                                    // Sonic 1 Remastered
 };
+
+// Region from the header at $1F0-$1F2: old-style letters (J Japan, U Americas, E Europe) or
+// a new-style hex digit (bit 0 Japan, bit 2 Americas). Gen Thang is NTSC, so a cartridge is
+// treated as Japanese only when it supports Japan and not the Americas; Japanese games then
+// pass their region check. Everything else (including Europe-only) sees a US console.
+static bool cart_japan_only(const char *region) {
+    bool japan = false, americas = false;
+    for (int i = 0; i < 3; i++) {
+        char c = region[i];
+        if (c == 'J') japan = true;
+        else if (c == 'U') americas = true;
+        else if (i == 0 && ((c >= '0' && c <= '9') || (c >= 'A' && c <= 'F'))) {
+            int v = c <= '9' ? c - '0' : c - 'A' + 10;
+            japan = v & 1;
+            americas = v & 4;
+            if (c != 'E') break;            // 'E' is also old-style Europe: keep reading
+        }
+    }
+    return japan && !americas;
+}
+
+static bool selected_japan(void) {
+    return region_mode == 2 || (region_mode == 0 && cart_japan);
+}
 
 static unsigned cart_quirks(const char *serial) {
     for (unsigned i = 0; i < sizeof quirk_ids / sizeof quirk_ids[0]; i++)
@@ -401,6 +429,7 @@ static int load_rom(const char *path, uint32_t size) {
     td_reg(0, 31);
     core_ctrl(1);                   // loading: holds the Genesis in reset
     bool sram_reg = false;
+    cart_japan = false;
     unsigned quirks = 0;
     do {
         if (f_read(&f, load_buf, sizeof load_buf, &br) != FR_OK)
@@ -413,6 +442,10 @@ static int load_rom(const char *path, uint32_t size) {
                 sram_reg = true;
         if (total == 0 && br >= 0x18B)
             quirks = cart_quirks(load_buf + 0x183);
+        if (total == 0) {
+            cart_japan = br >= 0x1F3 && cart_japan_only(load_buf + 0x1F0);
+            if (selected_japan()) quirks |= Q_JAPAN;
+        }
         if (br & 3) {               // pad the last word
             memset(load_buf + br, 0xFF, 4 - (br & 3));
             br = (br + 3) & ~3u;
@@ -430,8 +463,10 @@ static int load_rom(const char *path, uint32_t size) {
         }
     } while (br == sizeof load_buf);
     f_close(&f);
-    // done: starts the game; bit 8 enables the SRAM switch, bits 15:9 the cartridge quirks
-    core_ctrl((sram_reg ? 0x100 : 0) | quirks << 9);
+    // done: starts the game; bit 8 enables the SRAM switch, bits 16:9 the cartridge quirks
+    loaded_ctrl = (sram_reg ? 0x100 : 0) | quirks << 9;
+    core_ctrl(loaded_ctrl);
+    loaded_japan = selected_japan();
     uart_printf("loaded %s: %d bytes, quirks %x\n", path, total, quirks);
     return 0;
 }
@@ -824,8 +859,16 @@ static int receive_upload() {
 }
 
 // ---- menu --------------------------------------------------------------------------
-enum { OPT_RESTORE, OPT_RESUME, OPT_SAVE, OPT_LOAD, OPT_RESET, OPT_GAMES, OPT_CORES, OPT_SCAN, OPT_BLEND, OPT_OUTPUT, OPT_DISPLAY, OPT_COLOR, OPT_DIM, OPT_COUNT };
-static int opt_items[OPT_COUNT], nopt;
+enum { OPT_RESTORE, OPT_RESUME, OPT_SAVE, OPT_LOAD, OPT_RESET, OPT_GAMES, OPT_CORES, OPT_SCAN, OPT_BLEND, OPT_OUTPUT, OPT_DISPLAY, OPT_COLOR, OPT_DIM, OPT_REGION, OPT_COUNT };
+static int opt_items[OPT_COUNT], opt_rows[OPT_COUNT], nopt;
+
+// Called with console reset asserted, so software never sees a mid-game region change.
+static void apply_region(void) {
+    loaded_japan = selected_japan();
+    loaded_ctrl = (loaded_ctrl & ~(Q_JAPAN << 9)) |
+                  (loaded_japan ? Q_JAPAN << 9 : 0);
+    core_ctrl(loaded_ctrl);
+}
 
 static void draw_options(int active) {
     static const char *const sl[] = {"OFF", "25%", "50%"};
@@ -844,18 +887,20 @@ static void draw_options(int active) {
         opt_items[nopt++] = OPT_RESET;
     }
     opt_items[nopt++] = OPT_GAMES;
-    if (!no_core_switch) opt_items[nopt++] = OPT_CORES;
+    opt_items[nopt++] = OPT_REGION;
+    opt_items[nopt++] = OPT_DISPLAY;
+    if (has_picture) opt_items[nopt++] = OPT_DIM;
     opt_items[nopt++] = OPT_SCAN;
     opt_items[nopt++] = OPT_BLEND;
     opt_items[nopt++] = OPT_OUTPUT;
-    opt_items[nopt++] = OPT_DISPLAY;
-    if (has_picture) {
-        opt_items[nopt++] = OPT_DIM;
-    }
-    for (int i = 0; i < PAGESIZE; i++) {
-        int row = LIST_ROW + i;
+    if (!no_core_switch) opt_items[nopt++] = OPT_CORES;
+    for (int row = LIST_ROW; row < STATUS_ROW; row++)
         fill(0, row, 32);
-        if (i >= nopt) continue;
+    int row = LIST_ROW;
+    for (int i = 0; i < nopt; i++, row++) {
+        if (opt_items[i] == OPT_REGION || opt_items[i] == OPT_DISPLAY ||
+            opt_items[i] == OPT_OUTPUT) row++;
+        opt_rows[i] = row;
         switch (opt_items[i]) {
         case OPT_RESTORE: strcpy(buf, "Resume saved game"); break;
         case OPT_RESUME: strcpy(buf, "Resume game"); break;
@@ -864,6 +909,11 @@ static void draw_options(int active) {
         case OPT_RESET:  strcpy(buf, "Reset game"); break;
         case OPT_GAMES:  strcpy(buf, game_loaded ? "Load another game" : "Back to games"); break;
         case OPT_CORES:  strcpy(buf, "Switch core"); break;
+        case OPT_REGION:
+            strcpy(buf, "Region: ");
+            strcat(buf, region_mode == 1 ? "USA" : region_mode == 2 ? "JAPAN" :
+                   !game_loaded ? "AUTO" : cart_japan ? "AUTO (JAPAN)" : "AUTO (USA)");
+            break;
         case OPT_SCAN:
             strcpy(buf, anaglyph ? "3D (red/cyan): " : "Scanlines: ");
             strcat(buf, (anaglyph ? a3 : sl)[scanlines]);
@@ -878,7 +928,9 @@ static void draw_options(int active) {
         }
         text(3, row, buf);
     }
-    if (game_loaded) {
+    if (game_loaded && selected_japan() != loaded_japan)
+        status("Reset game to apply region");
+    else if (game_loaded) {
         const char *n = strrchr(cur_rom, '/');
         strncpy(buf, n ? n + 1 : cur_rom, 30);
         buf[30] = 0;
@@ -886,7 +938,7 @@ static void draw_options(int active) {
     } else
         status("OPTIONS");
     help(game_loaded ? "B/C SELECT  START RESUME" : "B/C SELECT  A/START GAMES");
-    td_reg(0, LIST_ROW + active);
+    td_reg(0, opt_rows[active]);
 }
 
 // returns when a game was started or the user resumed the running game
@@ -919,10 +971,10 @@ static void menu() {
                 page = -1;
             } else if (k & J_UP) {
                 opt = opt > 0 ? opt - 1 : nopt - 1;
-                td_reg(0, LIST_ROW + opt);
+                td_reg(0, opt_rows[opt]);
             } else if (k & J_DOWN) {
                 opt = opt < nopt - 1 ? opt + 1 : 0;
-                td_reg(0, LIST_ROW + opt);
+                td_reg(0, opt_rows[opt]);
             } else if ((k & J_BACK) && !game_loaded) {
                 options = false;
                 page = -1;
@@ -951,6 +1003,7 @@ static void menu() {
                 case OPT_RESET:
                     if (!(k & J_OK)) break;
                     ss_reg(SS_RESET);                   // short console reset; SDRAM stays intact
+                    apply_region();
                     delay(100);
                     wait_release(J_ALL);
                     ss_reg(0);
@@ -963,6 +1016,11 @@ static void menu() {
                 case OPT_CORES:
                     if (!(k & J_OK)) break;
                     select_core();
+                    redraw = true;
+                    break;
+                case OPT_REGION:
+                    region_mode = (region_mode + ((k & J_LEFT) ? 2 : 1)) % 3;
+                    save_options();
                     redraw = true;
                     break;
                 case OPT_SCAN:

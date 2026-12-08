@@ -86,6 +86,11 @@ Not supported: SVP (Virtua Racing), EEPROM cartridges, Game Genie, interleaved
 only preserved inside a save state). Timing is fixed at NTSC / 60 Hz, as inherited
 from MDTang.
 
+The **Region** option selects **AUTO**, **USA** or **JAPAN**. AUTO follows each
+cartridge's header: a Japan-only game sees a Japanese console; other games see a US
+console. Choose JAPAN to use the Japanese behavior of a multi-region cartridge.
+Europe-only (PAL) games that check for a PAL console may still refuse to start.
+
 ## Game gallery: Streets of Rage 2, Sonic 2 and X-Men
 
 Gen Thang's Genesis core playing the intro and attract mode (the unattended
@@ -495,14 +500,21 @@ is enough. Player 1 drives the menu; player 2 only plays.
 
 ### Options menu
 
-The Options page opens first when you call up the menu during a game:
+The Options page opens first when you call up the menu during a game.
+Blank lines separate game actions, region, picture settings and system settings.
+Up/Down skips the blank lines; Left/Right or B/C changes a setting:
 
 - **Resume game**, **Save state**, **Load state**, **Reset game**, **Load another game**
+- **Region**: AUTO (default), USA or JAPAN. AUTO shows the detected region while
+  a game is loaded. Changes are saved to the card and apply on **Reset game** or
+  the next ROM load; resuming alone keeps the running game's region unchanged.
+  The status line reminds you when a reset is needed. All modes remain NTSC 60 Hz.
+- **Display**: TV (default) or 4:3 LCD
+- **Brightness**: 100 % (default), 75 %, 50 %, 25 % (raw build only)
 - **Scanlines**: off, 25 %, 50 % (in `GT_ANAGLYPH=1` builds: **3D (red/cyan)**: off, color, half)
 - **Composite blend**: off, on
 - **Video output**: HDMI, or DVI with audio on the line-out jack only (see [display options](#display-options))
-- **Display**: TV (default) or 4:3 LCD
-- **Brightness**: 100 % (default), 75 %, 50 %, 25 % (raw build only)
+- **Switch core** (only on builds supporting runtime core switching)
 
 The running firmware version is shown below the **GEN THANG** title on every menu page.
 

@@ -79,7 +79,7 @@ FRESULT f_stat(const TCHAR *path, FILINFO *info) {
 }
 
 static void reset_options(void) {
-    scanlines = blend = dvi = lcd = color_mode = picture_dim = 0;
+    scanlines = blend = dvi = lcd = color_mode = picture_dim = region_mode = 0;
     cur_rom[0] = 0;
 }
 
@@ -107,8 +107,8 @@ int main(void) {
         picture_dim = dimming;
         strcpy(cur_rom, rom);
         save_options();
-        assert(config_size == 7 + strlen(rom) + 1);
-        assert(config[4] == '0' + mode && config[5] == '0' + dimming && config[6] == '\n');
+        assert(config_size == 8 + strlen(rom) + 1);
+        assert(config[4] == '0' + mode && config[5] == '0' + dimming && config[7] == '\n');
         reset_options();
         load_options();
         assert(scanlines == scan && blend == bl && dvi == output && lcd == display);
@@ -127,10 +127,10 @@ int main(void) {
         bool shown = false;
         for (int i = 0; i < nopt; i++)
             if (opt_items[i] == OPT_DISPLAY) {
-                const char *row = screen[LIST_ROW + i] + 3;
+                const char *row = screen[opt_rows[i]] + 3;
                 size_t n = strlen(labels[display]);
                 assert(strncmp(row, labels[display], n) == 0);
-                for (const char *t = row + n; *t && t < screen[LIST_ROW + i] + 32; t++)
+                for (const char *t = row + n; *t && t < screen[opt_rows[i]] + 32; t++)
                     assert(*t == ' ');          // "TV" has nothing after it
                 shown = true;
             }
@@ -176,13 +176,16 @@ int main(void) {
         draw_options(0);
         display_write();
         assert(nopt <= PAGESIZE && nopt <= OPT_COUNT);
-        assert(opt_items[nopt - 2] == OPT_DISPLAY && opt_items[nopt - 1] == OPT_DIM);
         for (int i = 0; i < nopt; i++) assert(opt_items[i] != OPT_COLOR);
-        assert(strncmp(screen[LIST_ROW + nopt - 1] + 3, "Brightness: ", 12) == 0);
+        for (int i = 0; i < nopt; i++) {
+            assert(opt_rows[i] < STATUS_ROW);
+            if (opt_items[i] == OPT_DIM)
+                assert(strncmp(screen[opt_rows[i]] + 3, "Brightness: ", 12) == 0);
+        }
     }
     game_loaded = false;
     draw_options(0);
-    assert(nopt == 7);
+    assert(nopt == 8);
 
     // Builds without GT_PICTURE (DB9): no menu entries and no colour/brightness bits,
     // but the saved values survive for a card moved between builds.
@@ -193,7 +196,7 @@ int main(void) {
     display_write();
     assert(applied_video == 0);
     draw_options(0);
-    assert(nopt == 6);
+    assert(nopt == 7);
     for (int i = 0; i < nopt; i++)
         assert(opt_items[i] != OPT_COLOR && opt_items[i] != OPT_DIM);
     game_loaded = true;
@@ -216,12 +219,12 @@ int main(void) {
         assert(applied_video == (unsigned)(blend << 2));
         draw_options(0);
         display_write();
-        assert(nopt == 6 - core_switch_off);
+        assert(nopt == 7 - core_switch_off);
         bool found_core = false;
         for (int i = 0; i < nopt; i++) {
             if (opt_items[i] == OPT_CORES) found_core = true;
             if (opt_items[i] == OPT_BLEND)
-                assert(strncmp(screen[LIST_ROW + i] + 3,
+                assert(strncmp(screen[opt_rows[i]] + 3,
                                adaptive_off ? "Composite blend: ON" : "Composite blend: ADAPTIVE",
                                adaptive_off ? 19 : 25) == 0);
         }
@@ -253,7 +256,88 @@ int main(void) {
             assert(load_rom("/rom.md", sizeof rom_image) == 0);
             assert(last_ctrl == ((i & 1 ? 0x100u : 0) | cases[i].bits << 9));
         }
-        assert(Q_FIFO << 9 == 1u << 15);           // all quirks fit bits 15:9
+        assert(Q_JAPAN << 9 == 1u << 16);          // all quirks fit bits 16:9
+        // Header region at $1F0: Japan-only cartridges get the Japanese console bit (16)
+        static const struct { const char *region; bool japan; } regions[] = {
+            {"J  ", true},  {"JUE", false}, {"JU ", false}, {"U  ", false}, {"E  ", false},
+            {"JE ", true},  {"UJ ", false}, {"1  ", true},  {"5  ", false}, {"4  ", false},
+            {"B  ", true},  {"D  ", false}, {"8  ", false}, {"   ", false}, {"\0\0\0", false},
+        };
+        for (unsigned i = 0; i < sizeof regions / sizeof regions[0]; i++) {
+            memset(rom_image, 0, sizeof rom_image);
+            memcpy(rom_image + 0x180, "GM ", 3);
+            memcpy(rom_image + 0x183, "T-3503  ", 8);
+            memcpy(rom_image + 0x1F0, regions[i].region, 3);
+            assert(load_rom("/rom.md", sizeof rom_image) == 0);
+            if (last_ctrl != (regions[i].japan ? 1u << 16 : 0)) {
+                printf("region '%.3s': ctrl %x\n", regions[i].region, last_ctrl);
+                assert(0);
+            }
+        }
+        for (int mode = 0; mode < 3; mode++) {
+            region_mode = mode;
+            strcpy(cur_rom, "/rom.md");
+            save_options();
+            reset_options();
+            load_options();
+            assert(region_mode == mode && strcmp(cur_rom, "/rom.md") == 0);
+            for (unsigned i = 0; i < sizeof regions / sizeof regions[0]; i++) {
+                memcpy(rom_image + 0x1F0, regions[i].region, 3);
+                assert(load_rom("/rom.md", sizeof rom_image) == 0);
+                bool expected = mode == 2 || (mode == 0 && regions[i].japan);
+                assert(last_ctrl == (expected ? 1u << 16 : 0));
+                assert(loaded_japan == expected);
+            }
+        }
+        region_mode = 0;
+    }
+    for (int playing = 0; playing < 2; playing++)
+    for (int picture = 0; picture < 2; picture++)
+    for (int switching = 0; switching < 2; switching++) {
+        game_loaded = playing;
+        has_picture = picture;
+        no_core_switch = switching;
+        draw_options(0);
+        display_write();
+        for (int i = 0; i < nopt; i++) {
+            assert(opt_rows[i] >= LIST_ROW && opt_rows[i] < STATUS_ROW);
+            if (i) {
+                bool gap = opt_items[i] == OPT_REGION || opt_items[i] == OPT_DISPLAY ||
+                           opt_items[i] == OPT_OUTPUT;
+                assert(opt_rows[i] == opt_rows[i - 1] + 1 + gap);
+                if (gap)
+                    for (int col = 0; col < 32; col++)
+                        assert(screen[opt_rows[i] - 1][col] == ' ');
+            }
+            if (opt_items[i] == OPT_REGION && playing)
+                assert(strncmp(screen[opt_rows[i]] + 3, "Region: AUTO (USA)", 18) == 0);
+        }
+    }
+    game_loaded = true;
+    region_mode = 2;
+    loaded_japan = false;
+    draw_options(0);
+    display_write();
+    assert(strncmp(screen[STATUS_ROW] + 1, "Reset game to apply region", 26) == 0);
+    loaded_ctrl = 0x100 | Q_FMBUSY << 9;
+    apply_region();
+    assert(loaded_japan && last_ctrl == (0x100 | (Q_FMBUSY | Q_JAPAN) << 9));
+    region_mode = 1;
+    apply_region();
+    assert(!loaded_japan && last_ctrl == (0x100 | Q_FMBUSY << 9));
+    load_config("0000009\n/a.md\n");
+    assert(region_mode == 0 && strcmp(cur_rom, "/a.md") == 0);
+    cart_japan = true;
+    for (int mode = 0; mode < 3; mode++) {
+        static const char *const labels[] = {
+            "Region: AUTO (JAPAN)", "Region: USA", "Region: JAPAN"
+        };
+        region_mode = mode;
+        draw_options(0);
+        display_write();
+        for (int i = 0; i < nopt; i++)
+            if (opt_items[i] == OPT_REGION)
+                assert(strncmp(screen[opt_rows[i]] + 3, labels[mode], strlen(labels[mode])) == 0);
     }
     config_size = 0;
 

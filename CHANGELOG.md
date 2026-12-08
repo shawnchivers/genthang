@@ -6,6 +6,11 @@ is explicitly experimental, feature-flagged or deprecated.
 
 ## Unreleased
 
+- Added a saved **Region: AUTO / USA / JAPAN** override for multi-region games.
+  AUTO shows the detected region. Changes take effect on reset or ROM load,
+  with a reset reminder while playing. Spaced and reordered the options into
+  game actions, region, picture and system groups; navigation skips the gaps.
+
 - **Whole-number scaling only.** Every Genesis pixel is now an exact block of screen
   pixels: 3 screen lines per Genesis line, and 320-wide games 3x / 256-wide games and the
   menu 4x across in TV mode. Before, 224 lines were stretched to 720 (a mix of 3- and
@@ -18,6 +23,10 @@ is explicitly experimental, feature-flagged or deprecated.
 - Investigated X-Men's "flickering" rocks: the game itself scrolls 4 pixels every second
   frame over one-pixel dither, which looks like crawling on a sharp display. Gen Thang's
   core matches BlastEm pixel for pixel over 80 scrolling frames; Composite blend softens it.
+- Japanese games now load: the console region follows the cartridge header ($1F0, old
+  `J`/`U`/`E` letters or the newer hex digit). A Japan-only cartridge sees a Japanese
+  (domestic) console instead of the fixed US one, so its region check passes; all other
+  games still see a US NTSC console. Europe-only PAL games may still refuse to start.
 - HDMI output now marks its picture as game content (AVI InfoFrame IT content, content
   type Game), so TVs that honour it can select their game mode automatically. No effect
   in DVI mode, which sends no InfoFrames.

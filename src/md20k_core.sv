@@ -117,7 +117,7 @@ wire [3:0]  rv_wstrb;
 reg         rv_ready_z;
 wire [31:0] rv_dout;                    // held by the SDRAM controller until the next RV read
 wire        rom_loading_z, rom_req_z, rom_sram_reg_z;
-wire [6:0]  rom_quirks_z;
+wire [7:0]  rom_quirks_z;
 wire [31:0] rom_word;
 reg         rom_ack;
 wire [3:0]  ss_ctrl_z;
@@ -199,7 +199,8 @@ reg  [1:0]  sram_reg_s = 2'b00;
 always @(posedge clk_sys) sram_reg_s <= {sram_reg_s[0], rom_sram_reg_z};
 // Per-cartridge quirks from the firmware's serial table; static while the game runs.
 // [0] FM busy  [1] no RAM  [2] SRAM  [3] SRAM00  [4] EEPROM stub  [5] SCHAN  [6] fast FIFO
-reg  [6:0]  quirks_s1 = 7'd0, quirks = 7'd0;
+// [7] Japan-only cartridge (header region): the console reports itself as Japanese
+reg  [7:0]  quirks_s1 = 8'd0, quirks = 8'd0;
 always @(posedge clk_sys) begin
     quirks_s1 <= rom_quirks_z;
     quirks <= quirks_s1;
@@ -276,7 +277,7 @@ system #(.P2_SIX_BUTTON(P2_SIX_BUTTON && !THREE_BUTTON), .P2_CONNECTED(!THREE_BU
          .AUTO_PAD_TYPE(AUTO_PAD_TYPE)) megadrive (
     .MCLK(clk_sys), .CLK_Z80(clk_z80), .RESET_N(md_on), .SOFT_RESET(reset_btn),
     .LPF_MODE(2'b11), .ENABLE_FM(1'b1), .ENABLE_PSG(1'b1), .DAC_LDATA(core_audio_left), .DAC_RDATA(core_audio_right),
-    .LOADING(loading), .PAL(1'b0), .EXPORT(1'b1), .FAST_FIFO(quirks[6]), .SRAM_QUIRK(quirks[2]), .SRAM00_QUIRK(quirks[3]),
+    .LOADING(loading), .PAL(1'b0), .EXPORT(~quirks[7]), .FAST_FIFO(quirks[6]), .SRAM_QUIRK(quirks[2]), .SRAM00_QUIRK(quirks[3]),
     .EEPROM_QUIRK(quirks[4]), .NORAM_QUIRK(quirks[1]), .PIER_QUIRK(1'b0), .SVP_QUIRK(1'b0), .FMBUSY_QUIRK(quirks[0]),
     .SCHAN_QUIRK(quirks[5]), .SRAM_REG(sram_reg_s[1]), .TURBO(2'b00),
     .GG_RESET(1'b0), .GG_EN(1'b0), .GG_CODE(129'd0), .GG_AVAILABLE(),
