@@ -528,11 +528,14 @@ static bool ss_leave() {
     return ok;
 }
 
+static unsigned state_slot;
+
 static void state_path(char *dst) {
     strcpy(dst, cur_rom);
     char *dot = strrchr(dst, '.');
     if (dot && dot > strrchr(dst, '/')) *dot = 0;
     strcat(dst, ".ss0");
+    dst[strlen(dst) - 1] = '0' + state_slot;
 }
 
 static bool saved_state_available() {
@@ -542,6 +545,18 @@ static bool saved_state_available() {
         return false;
     state_path(path);
     return f_stat(path, &state) == FR_OK && !(state.fattrib & AM_DIR) && state.fsize == SS_FILE_SIZE;
+}
+
+static bool any_saved_state_available() {
+    unsigned selected = state_slot;
+    bool available = false;
+    for (state_slot = 0; state_slot < 4; state_slot++)
+        if (saved_state_available()) {
+            available = true;
+            break;
+        }
+    state_slot = selected;
+    return available;
 }
 
 static int save_state() {
@@ -859,7 +874,7 @@ static int receive_upload() {
 }
 
 // ---- menu --------------------------------------------------------------------------
-enum { OPT_RESTORE, OPT_RESUME, OPT_SAVE, OPT_LOAD, OPT_RESET, OPT_GAMES, OPT_CORES, OPT_SCAN, OPT_BLEND, OPT_OUTPUT, OPT_DISPLAY, OPT_COLOR, OPT_DIM, OPT_REGION, OPT_COUNT };
+enum { OPT_RESTORE, OPT_RESUME, OPT_SLOT, OPT_SAVE, OPT_LOAD, OPT_RESET, OPT_GAMES, OPT_CORES, OPT_SCAN, OPT_BLEND, OPT_OUTPUT, OPT_DISPLAY, OPT_COLOR, OPT_DIM, OPT_REGION, OPT_COUNT };
 static int opt_items[OPT_COUNT], opt_rows[OPT_COUNT], nopt;
 
 // Called with console reset asserted, so software never sees a mid-game region change.
@@ -878,10 +893,13 @@ static void draw_options(int active) {
     static const char *const pd[] = {"100%", "75%", "50%", "25%"};
     char buf[33];
     nopt = 0;
-    if (!game_loaded && saved_state_available())
+    bool can_restore = !game_loaded && any_saved_state_available();
+    if (can_restore)
         opt_items[nopt++] = OPT_RESTORE;
+    if (can_restore) opt_items[nopt++] = OPT_SLOT;
     if (game_loaded) {
         opt_items[nopt++] = OPT_RESUME;
+        opt_items[nopt++] = OPT_SLOT;
         opt_items[nopt++] = OPT_SAVE;
         opt_items[nopt++] = OPT_LOAD;
         opt_items[nopt++] = OPT_RESET;
@@ -904,6 +922,11 @@ static void draw_options(int active) {
         switch (opt_items[i]) {
         case OPT_RESTORE: strcpy(buf, "Resume saved game"); break;
         case OPT_RESUME: strcpy(buf, "Resume game"); break;
+        case OPT_SLOT:
+            strcpy(buf, "Save slot: 1/4 ");
+            buf[11] = '1' + state_slot;
+            strcat(buf, saved_state_available() ? "(Saved)" : "(Empty)");
+            break;
         case OPT_SAVE:   strcpy(buf, "Save state"); break;
         case OPT_LOAD:   strcpy(buf, "Load state"); break;
         case OPT_RESET:  strcpy(buf, "Reset game"); break;
@@ -926,7 +949,8 @@ static void draw_options(int active) {
         case OPT_COLOR: strcpy(buf, "Color mode: "); strcat(buf, cm[color_mode]); break;
         case OPT_DIM: strcpy(buf, "Brightness: "); strcat(buf, pd[picture_dim]); break;
         }
-        text(3, row, buf);
+        text(opt_items[i] == OPT_SLOT || opt_items[i] == OPT_SAVE ||
+             opt_items[i] == OPT_LOAD ? 5 : 3, row, buf);
     }
     if (game_loaded && selected_japan() != loaded_japan)
         status("Reset game to apply region");
@@ -945,7 +969,7 @@ static void draw_options(int active) {
 static void menu() {
     static int active, opt;
     char path[1024 + NAME_LEN + 2];
-    bool reload = true, options = game_loaded || saved_state_available(), redraw = true;
+    bool reload = true, options = game_loaded || any_saved_state_available(), redraw = true;
     int page = -1;
 
     opt = 0;
@@ -980,6 +1004,10 @@ static void menu() {
                 page = -1;
             } else if (k & (J_OK | J_LEFT | J_RIGHT)) {
                 switch (opt_items[opt]) {
+                case OPT_SLOT:
+                    state_slot = (state_slot + ((k & J_LEFT) ? 3 : 1)) % 4;
+                    redraw = true;
+                    break;
                 case OPT_RESTORE:
                     if (!(k & J_OK)) break;
                     if (restore_saved_game() == 0) {

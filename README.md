@@ -75,7 +75,7 @@ to read them all to understand the project.
   page for resume, reset, save/load state and display settings.
 - Controller options: two Genesis 3/6-button pads on DB9 breakouts (default), or
   twelve directly wired buttons for handhelds on the same physical GPIO layout.
-- One save-state slot per game, with "Resume saved game" after a power cycle.
+- Four save-state slots per game, with "Resume saved game" after a power cycle.
 - Scanline and composite-blend display options; optional red/cyan
   [anaglyph 3D](#3d-anaglyph-experimental) build.
 - Optional ROM and core-image upload over the board's USB serial port (only in
@@ -614,11 +614,15 @@ dither.</sub></p>
 
 ### Save states
 
-Save states are **experimental**. There is one slot per game, stored next to the ROM
-as `<rom name>.ss0` (about 200 KB). **Save state** and **Load state** from the
+Save states are **experimental**. There are four slots per game, stored next to the ROM
+as `<rom name>.ss0` through `.ss3` (about 200 KB each). Existing `.ss0` saves remain
+slot 1. The indented **Save slot** selector uses left/right (or B/C to advance)
+and shows **Saved** or **Empty** for the selected slot. **Save state** and **Load state** from the
 Options page return you to the game. The last ROM path is stored in `GENTHANG.CFG`,
 so after a power cycle the start-up options offer **Resume saved game**, which
-reloads that ROM and restores its state.
+reloads that ROM and restores the selected slot. The start-up options also show
+the slot selector whenever any slot exists. Slot selection starts at 1 on power-on;
+select another slot before resuming if needed.
 
 How it works: the menu parks the 68000 in a small routine
 ([firmware/m68k/savestate.s](firmware/m68k/savestate.s)) through a level-7

@@ -72,9 +72,19 @@ FRESULT f_write(FIL *fp, const void *buff, UINT count, UINT *write_count) {
     return FR_OK;
 }
 
+static unsigned saved_slots;
 FRESULT f_stat(const TCHAR *path, FILINFO *info) {
-    (void)path;
-    (void)info;
+    memset(info, 0, sizeof *info);
+    if (saved_slots && strcmp(path, "/games/Test game.md") == 0)
+        return FR_OK;
+    for (unsigned slot = 0; slot < 4; slot++) {
+        char expected[] = "/games/Test game.ss0";
+        expected[sizeof expected - 2] = '0' + slot;
+        if ((saved_slots & (1u << slot)) && strcmp(path, expected) == 0) {
+            info->fsize = SS_FILE_SIZE;
+            return FR_OK;
+        }
+    }
     return FR_NO_FILE;
 }
 
@@ -92,6 +102,37 @@ static void load_config(const char *value) {
 
 int main(void) {
     const char *rom = "/games/Test game.md";
+    strcpy(cur_rom, rom);
+    for (unsigned slot = 0; slot < 4; slot++) {
+        char path[128], expected[] = "/games/Test game.ss0";
+        state_slot = slot;
+        expected[sizeof expected - 2] = '0' + slot;
+        state_path(path);
+        assert(strcmp(path, expected) == 0);
+    }
+    state_slot = 0;
+    saved_slots = 1u << 3;
+    assert(!saved_state_available());
+    assert(any_saved_state_available());
+    assert(state_slot == 0);
+    game_loaded = false;
+    draw_options(0);
+    display_write();
+    assert(opt_items[0] == OPT_RESTORE && opt_items[1] == OPT_SLOT);
+    assert(strncmp(screen[opt_rows[1]] + 5, "Save slot: 1/4 (Empty)", 21) == 0);
+    state_slot = 3;
+    assert(saved_state_available());
+    draw_options(0);
+    display_write();
+    assert(strncmp(screen[opt_rows[1]] + 5, "Save slot: 4/4 (Saved)", 21) == 0);
+    game_loaded = true;
+    draw_options(0);
+    display_write();
+    assert(opt_items[1] == OPT_SLOT && opt_items[2] == OPT_SAVE && opt_items[3] == OPT_LOAD);
+    assert(strncmp(screen[opt_rows[2]] + 5, "Save state", 10) == 0);
+    assert(opt_rows[nopt - 1] < STATUS_ROW);
+    game_loaded = false;
+    saved_slots = state_slot = 0;
     has_picture = true;
     for (int scan = 0; scan < 3; scan++)
     for (int bl = 0; bl < 3; bl++)
