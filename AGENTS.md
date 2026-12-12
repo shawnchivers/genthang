@@ -3,6 +3,18 @@
 Gen Thang is a Sega Genesis core for the Tang Nano 20K (GW2AR-18). Accuracy work is checked
 against BlastEm with the sibling `genthangverify` repository (see its `AGENTS.md`).
 
+## Branch workflow (required)
+
+- Before editing files for any new feature or independent change, create and switch
+  to a dedicated branch with a descriptive name (for example, `feat/save-slots`).
+  Continue on an existing branch only when it belongs to that same task.
+- Never implement or commit features directly on `main` or another default branch.
+  An explicit user instruction is required to override this rule.
+- Commit and push the task branch when requested; a request to "commit and push"
+  does not authorize pushing feature changes to `main`.
+- Keep unrelated worktree changes out of the task's commits. Do not discard them
+  unless the user explicitly authorizes it.
+
 ## Before changing core timing
 
 Read the **Regression-sensitive** section at the top of [docs/known-issues.md](docs/known-issues.md)
