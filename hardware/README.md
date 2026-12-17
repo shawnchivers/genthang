@@ -11,6 +11,7 @@ for the firmware variant that matches your hardware.
 | [Dual-DB9 carrier, O1](dual-db9-opt-pcb/README.md) | KiCad PCB and schematic, Gerbers, BOM, assembly and continuity-test guides | Fabricated |
 | [Standalone L3 dual-DB9 carrier with line-out](dual-db9-lineout-pcb/README.md) | KiCad PCB/schematic, L3 Gerbers, BOM, capacitor chooser and illustrated assembly guide | GPIO17 audio tested by author; L3 submitted to OSH Park |
 | [Giger-inspired biomechanical case](dual-db9-biomech-case/README.md) | Printable base/lid STLs, editable STEP model, CadQuery source and renders | Printed |
+| [L3/S7 screw-fastened case, corrected revision 7](dual-db9-lineout-s7-pcb/README.md) | STL/STEP parts, print pack, shield-clearance regression and fit report | CAD-checked; physical fit unqualified |
 
 Start with the [illustrated DB9 + biomech console build guide](dual-db9-opt-pcb/index.html)
 for parts, printing, soldering, electrical checks, firmware setup and complete

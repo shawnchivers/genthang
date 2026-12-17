@@ -1,0 +1,764 @@
+{
+  "status": "CAD_CHECKED_UNBUILT_PROTOTYPE",
+  "physical_fit_tested": false,
+  "thermal_tested": false,
+  "screw_fit_tested": false,
+  "revision": "S7-BIO-7-DB9-SHIELD-CLEARANCE",
+  "locating_lip": {
+    "segments": 4,
+    "height_above_base_seam_mm": 2.3000000000000007,
+    "engagement_above_cover_seam_mm": 2.0,
+    "width_mm": 1.2,
+    "clearance_per_side_mm": 0.3,
+    "tip_chamfer_mm": 0.3,
+    "minimum_remaining_receiver_wall_mm": 1.7,
+    "lip_material_mm3": [
+      128.3179992,
+      128.3179992,
+      83.2079996,
+      83.2079991
+    ],
+    "receiver_obstruction_mm3": [
+      0.0,
+      0.0,
+      0.0,
+      0.0
+    ],
+    "lateral_shift_collisions_mm3": {
+      "0.5,0": 12.5868,
+      "-0.5,0": 10.0668,
+      "0,0.5": 0.2853332,
+      "0,-0.5": 22.1922395
+    }
+  },
+  "branding": {
+    "main": "Gen Thang",
+    "secondary": "Charlotte, NC",
+    "raised_mm": 0.4
+  },
+  "feet": {
+    "centres_mm": [
+      [
+        -2.6,
+        6.0
+      ],
+      [
+        70.6,
+        6.0
+      ],
+      [
+        -2.6,
+        56.0
+      ],
+      [
+        70.6,
+        56.0
+      ]
+    ],
+    "diameter_mm": 10.0,
+    "thickness_mm": 2.0,
+    "attachment": "adhesive; remove for screw access"
+  },
+  "DB9_shield_seats": {
+    "reference": "Straight-sided shield clearance opening and flange stop",
+    "front_split_height_mm": 14.275,
+    "front_seam_gap_mm": 0.3000000000000007,
+    "backing_wall_thickness_mm": 1.15,
+    "flange_to_wall_clearance_mm": 0.20000000000000018,
+    "aperture_width_extra_mm": 2.08,
+    "aperture_height_extra_mm": 1.04,
+    "aperture_profile": "19 x 9.4 mm rectangular shield clearance",
+    "shell_taper_degrees": 10,
+    "shell_taper_source": "original biomech nominal profile",
+    "maximum_shield_cover_lift_collisions_mm3": {
+      "J1/0": 0.0,
+      "J1/0.25": 0.0,
+      "J1/0.5": 0.0,
+      "J1/1": 0.0,
+      "J1/1.5": 0.0,
+      "J1/2": 0.0,
+      "J1/2.5": 0.0,
+      "J1/3": 0.0,
+      "J1/3.5": 0.0,
+      "J1/4": 0.0,
+      "J1/4.5": 0.0,
+      "J1/5": 0.0,
+      "J2/0": 0.0,
+      "J2/0.25": 0.0,
+      "J2/0.5": 0.0,
+      "J2/1": 0.0,
+      "J2/1.5": 0.0,
+      "J2/2": 0.0,
+      "J2/2.5": 0.0,
+      "J2/3": 0.0,
+      "J2/3.5": 0.0,
+      "J2/4": 0.0,
+      "J2/4.5": 0.0,
+      "J2/5": 0.0
+    },
+    "maximum_shield_board_drop_collisions_mm3": {
+      "J1/0": 0.0,
+      "J1/0.25": 0.0,
+      "J1/0.5": 0.0,
+      "J1/1": 0.0,
+      "J1/1.5": 0.0,
+      "J1/2": 0.0,
+      "J1/2.5": 0.0,
+      "J1/3": 0.0,
+      "J1/3.5": 0.0,
+      "J1/4": 0.0,
+      "J1/4.5": 0.0,
+      "J1/5": 0.0,
+      "J2/0": 0.0,
+      "J2/0.25": 0.0,
+      "J2/0.5": 0.0,
+      "J2/1": 0.0,
+      "J2/1.5": 0.0,
+      "J2/2": 0.0,
+      "J2/2.5": 0.0,
+      "J2/3": 0.0,
+      "J2/3.5": 0.0,
+      "J2/4": 0.0,
+      "J2/4.5": 0.0,
+      "J2/5": 0.0
+    },
+    "flange_pull_forward_contacts_mm3": {
+      "J1": 14.6904374,
+      "J2": 14.6904407
+    },
+    "shield_vertical_play_each_side_mm": 0.52,
+    "post_radial_play_worst_case_mm": 0.2,
+    "connector_shift_contacts_mm3": {
+      "J1/up": 3.1728592,
+      "J1/down": 3.1728543,
+      "J1/left": 2.1856963,
+      "J1/right": 2.1856947,
+      "J2/up": 3.1728577,
+      "J2/down": 3.172853,
+      "J2/left": 2.1857007,
+      "J2/right": 2.1857058
+    },
+    "edge_rib": {
+      "y_range_mm": [
+        -0.30000000000000016,
+        6.5
+      ],
+      "front_PCB_hole_y_mm": 15.5,
+      "PCB_underside_contact_mm3": 42.9,
+      "solder_tail_collision_mm3": 0.0
+    },
+    "note": "No roof caps/rear stops; shield openings split at connector centres. Straight-sided aperture clears flared shields without assuming their taper."
+  },
+  "board": "L3-S7, 68 x 60 x 1.6 mm; not full-size L3, O1, S6 or L4",
+  "input_sha256": {
+    "dual-db9-lineout-s7-pcb/case-v7/build_case.py": "8c8744e4799321c17d9b111f1a8ce551026b93bd4ee0914e7d656466625a5480",
+    "dual-db9-lineout-s7-pcb/connectivity.json": "e26a88487cbc2192b26579317e2546790304118cdf74c5b98c45c3846021853a",
+    "dual-db9-lineout-s7-pcb/dual-db9-lineout-s7-pcb.kicad_pcb": "3884abc699fcd0fb92a7fa4edcd516abd2e9765263de2f0326fcbffcbb608146",
+    "dual-db9-lineout-s7-pcb/positions.csv": "cbefb1766c19d1b21b97c67e3670611fab31c87b70be0bcf90cb6b3971d40b04",
+    "dual-db9-lineout-s7-pcb/assembly-tools/build_cradle.py": "02ac52bc6a2a0b18aa2557d863de18f4232b8aa3c21981818f57a6c7f101c391",
+    "dual-db9-biomech-case/build_case.py": "8e241a70bd9c8a518e54a2ec3cd897762391ea4b4f065be3490e1d766ff40bbd",
+    "dual-db9-lineout-jig/build_jig.py": "3fe9ef3e754ae9969868864d56904f577649b6c6cd4bdf677897a8046835e1c6",
+    "dual-db9-compact-mechanical/build.py": "5b2bbdcd52f5974940895a10ba8e6cd8721790f7d3b4ddf1ef9f4a331dc6b736"
+  },
+  "body_dimensions_mm": [
+    84.0,
+    69.0,
+    34.0
+  ],
+  "overall_dimensions_mm": [
+    84.0,
+    69.4,
+    34.0
+  ],
+  "nominal_nano_stack_above_carrier_mm": 11.04,
+  "roof_above_HDMI_mm": 5.06,
+  "floor_below_3_2mm_solder_tails_mm": 0.7999999999999998,
+  "seam_mm": 0.3000000000000007,
+  "base_cover_collision_mm3": 0.0,
+  "component_collisions_mm3": {
+    "pcb": 0.0,
+    "R1": 0.0,
+    "R2": 0.0,
+    "R3": 0.0,
+    "R4": 0.0,
+    "C1": 0.0,
+    "C2": 0.0,
+    "C3": 0.0,
+    "C4": 0.0,
+    "J5": 0.0,
+    "J6": 0.0,
+    "J1": 0.0,
+    "J2": 0.0,
+    "J3": 0.0,
+    "J1_mounting_post_left": 0.0,
+    "J1_mounting_post_right": 0.0,
+    "J2_mounting_post_left": 0.0,
+    "J2_mounting_post_right": 0.0,
+    "solder_tails": 0.0,
+    "male_headers": 0.0,
+    "nano": 0.0,
+    "nano_top_keepout": 0.0,
+    "nano_bottom_keepout": 0.0,
+    "USB-C": 0.0,
+    "HDMI": 0.0
+  },
+  "plug_collisions_mm3": {
+    "J1": 0.0,
+    "J2": 0.0,
+    "USB-C": 0.0,
+    "HDMI": 0.0,
+    "audio": 0.0
+  },
+  "plug_limits_mm": {
+    "DB9": [
+      32.0,
+      16.0
+    ],
+    "USB-C": [
+      13,
+      7.5
+    ],
+    "HDMI": [
+      21,
+      11.5
+    ],
+    "audio_diameter": 10
+  },
+  "neighboring_DB9_boot_gap_mm": 2.0,
+  "DB9_exposed_nose_beyond_port_back_mm": 4.65,
+  "DB9_mounting_posts": {
+    "drawing": "Ckmtw-DMR-0002 revision A, DMR009PM000XH00, PDF page 2",
+    "source": "https://datasheet.lcsc.com/datasheet/pdf/d8803391a4fd46c185a603013a3ebdfc.pdf",
+    "pitch_mm": 24.99,
+    "position_tolerance_each_side_mm": 0.15,
+    "maximum_across_flats_mm": 4.85,
+    "maximum_forward_projection_mm": 4.9,
+    "additional_radial_clearance_mm": 0.15,
+    "opening_width_mm": 6.3,
+    "clearance_envelope_collisions_mm3": {
+      "J1_mounting_post_left": 0.0,
+      "J1_mounting_post_right": 0.0,
+      "J2_mounting_post_left": 0.0,
+      "J2_mounting_post_right": 0.0
+    },
+    "note": "Cylinders bound hex corners at any rotation, including size/pitch tolerance; round openings split at connector centres for vertical servicing"
+  },
+  "PCB_support_contacts": {
+    "H1": true,
+    "H2": true,
+    "H3": true,
+    "H4": true
+  },
+  "closure_stop_contacts": {
+    "0": true,
+    "1": true,
+    "2": true,
+    "3": true
+  },
+  "populated_board_drop_collisions_mm3": {
+    "0": 0.0,
+    "0.3": 0.0,
+    "1": 0.0,
+    "4": 0.0,
+    "12": 0.0,
+    "24": 0.0
+  },
+  "cover_lift_electronics_collisions_mm3": {
+    "0.3": 0.0,
+    "1": 0.0,
+    "4": 0.0,
+    "12": 0.0,
+    "24": 0.0
+  },
+  "cover_base_lift_collisions_mm3": {
+    "0": 0.0,
+    "0.3": 0.0,
+    "1": 0.0,
+    "4": 0.0,
+    "12": 0.0,
+    "24": 0.0
+  },
+  "airflow": {
+    "roof_openings": 18,
+    "roof_open_area_mm2": 1480.32,
+    "flat_roof_bounding_area_mm2": 4529.6,
+    "roof_open_percent": 32.68,
+    "minimum_roof_vent_web_mm": 2.2,
+    "lower_side_openings": 14,
+    "upper_side_openings": 8,
+    "roof_obstruction_mm3": 0.0,
+    "lower_side_obstruction_mm3": 0.0,
+    "upper_side_obstruction_mm3": 0.0,
+    "side_port_roof_land_collisions_mm3": {
+      "USB-C": 3.0,
+      "HDMI": 3.0
+    }
+  },
+  "screws": {
+    "PCB_count": 4,
+    "PCB_size": "M2.5 x 6",
+    "PCB_pilot_diameter_mm": 2.1,
+    "PCB_thread_engagement_mm": 4.4,
+    "PCB_tip_clearance_mm": 0.8,
+    "case_count": 4,
+    "case_size": "M3 x 16",
+    "case_pilot_diameter_mm": 2.5,
+    "case_thread_engagement_mm": 8.3,
+    "case_tip_clearance_mm": 2.0,
+    "nuts_or_inserts": false,
+    "access": "M3 from underside; M2.5 from PCB top",
+    "electronics_collisions_mm3": {
+      "PCB_H1": 0.0,
+      "PCB_H2": 0.0,
+      "PCB_H3": 0.0,
+      "PCB_H4": 0.0,
+      "case_0": 0.0,
+      "case_1": 0.0,
+      "case_2": 0.0,
+      "case_3": 0.0
+    },
+    "PCB_head_cover_collisions_mm3": {
+      "PCB_H1": 0.0,
+      "PCB_H2": 0.0,
+      "PCB_H3": 0.0,
+      "PCB_H4": 0.0
+    },
+    "PCB_driver_access_collisions_mm3": {
+      "H1": 0.0,
+      "H2": 0.0,
+      "H3": 0.0,
+      "H4": 0.0
+    },
+    "case_screw_base_collisions_mm3": {
+      "case_0": 0.0,
+      "case_1": 0.0,
+      "case_2": 0.0,
+      "case_3": 0.0
+    },
+    "driver_access_collisions_mm3": {
+      "0": 0.0,
+      "1": 0.0,
+      "2": 0.0,
+      "3": 0.0
+    },
+    "note": "Threads form in printed blind pilots; no modeled helical threads. Pilot fit and tightening torque require a test print."
+  },
+  "valid_solids": {
+    "base": true,
+    "cover": true,
+    "screw-test-base": true,
+    "screw-test-cover": true
+  },
+  "print_meshes": {
+    "base": {
+      "watertight": true,
+      "consistent_winding": true,
+      "connected_bodies": 1,
+      "bounds_mm": [
+        [
+          -8.0,
+          -4.0,
+          0.0
+        ],
+        [
+          76.0,
+          65.0,
+          14.275
+        ]
+      ],
+      "size_mm": [
+        84.0,
+        69.0,
+        14.275
+      ],
+      "volume_cm3": 21.059,
+      "steep_sloped_downward_area_mm2": 0.0,
+      "expected_lettering_overhang_area_mm2": 0.0,
+      "horizontal_bridge_area_mm2": 94.50649,
+      "bridge_z_mm": [
+        2.6,
+        9.0
+      ],
+      "overhang_limit_degrees_from_vertical": 50
+    },
+    "cover": {
+      "watertight": true,
+      "consistent_winding": true,
+      "connected_bodies": 1,
+      "bounds_mm": [
+        [
+          -8.0,
+          -3.0,
+          -0.0
+        ],
+        [
+          76.0,
+          66.4,
+          23.7
+        ]
+      ],
+      "size_mm": [
+        84.0,
+        69.4,
+        23.7
+      ],
+      "volume_cm3": 20.663,
+      "steep_sloped_downward_area_mm2": 12.67307,
+      "expected_lettering_overhang_area_mm2": 12.67306,
+      "horizontal_bridge_area_mm2": 8.01142,
+      "bridge_z_mm": [
+        6.432,
+        6.52,
+        6.521,
+        6.522,
+        6.524,
+        6.586,
+        7.431,
+        7.432,
+        7.433,
+        7.434,
+        7.436,
+        7.44,
+        7.45,
+        7.497,
+        8.207,
+        8.48,
+        8.481,
+        8.482,
+        8.484,
+        8.486,
+        8.566,
+        9.616,
+        9.618,
+        9.619,
+        9.62,
+        9.621,
+        9.717,
+        9.719,
+        9.72,
+        9.721,
+        10.73,
+        10.731,
+        12.759,
+        12.812,
+        12.813,
+        12.814,
+        12.822,
+        12.852,
+        12.932,
+        13.358,
+        13.359,
+        13.36,
+        13.362,
+        13.363,
+        13.364,
+        13.398,
+        13.988,
+        13.989,
+        13.99,
+        13.992,
+        14.04,
+        14.472,
+        14.661,
+        14.662,
+        14.663,
+        14.664,
+        14.704,
+        14.705,
+        14.706,
+        14.727,
+        14.729,
+        14.731,
+        14.732
+      ],
+      "overhang_limit_degrees_from_vertical": 50
+    },
+    "screw-test-base": {
+      "watertight": true,
+      "consistent_winding": true,
+      "connected_bodies": 1,
+      "bounds_mm": [
+        [
+          -8.0,
+          -0.0,
+          0.0
+        ],
+        [
+          0.0,
+          12.0,
+          10.3
+        ]
+      ],
+      "size_mm": [
+        8.0,
+        12.0,
+        10.3
+      ],
+      "volume_cm3": 0.525,
+      "steep_sloped_downward_area_mm2": 0.0,
+      "expected_lettering_overhang_area_mm2": 0.0,
+      "horizontal_bridge_area_mm2": 23.08462,
+      "bridge_z_mm": [
+        2.6
+      ],
+      "overhang_limit_degrees_from_vertical": 50
+    },
+    "screw-test-cover": {
+      "watertight": true,
+      "consistent_winding": true,
+      "connected_bodies": 1,
+      "bounds_mm": [
+        [
+          -8.0,
+          50.4,
+          -0.0
+        ],
+        [
+          0.0,
+          62.4,
+          23.7
+        ]
+      ],
+      "size_mm": [
+        8.0,
+        12.0,
+        23.7
+      ],
+      "volume_cm3": 1.33,
+      "steep_sloped_downward_area_mm2": 0.0,
+      "expected_lettering_overhang_area_mm2": 0.0,
+      "horizontal_bridge_area_mm2": 0.0,
+      "bridge_z_mm": [],
+      "overhang_limit_degrees_from_vertical": 50
+    }
+  },
+  "batch_plate_256mm": {
+    "bed_size_mm": [
+      256,
+      256,
+      256
+    ],
+    "counts": {
+      "base": 4,
+      "cover": 4
+    },
+    "minimum_xy_gap_mm": 3.0,
+    "minimum_xy_edge_margin_mm": 6.3,
+    "parts": [
+      {
+        "kind": "base",
+        "bounds_mm": [
+          [
+            6.3,
+            20.9,
+            0.0
+          ],
+          [
+            90.3,
+            89.9,
+            14.275
+          ]
+        ]
+      },
+      {
+        "kind": "cover",
+        "bounds_mm": [
+          [
+            6.3,
+            93.3,
+            0.0
+          ],
+          [
+            90.3,
+            162.7,
+            23.7
+          ]
+        ]
+      },
+      {
+        "kind": "base",
+        "bounds_mm": [
+          [
+            6.3,
+            165.7,
+            0.0
+          ],
+          [
+            90.3,
+            234.7,
+            14.275
+          ]
+        ]
+      },
+      {
+        "kind": "cover",
+        "bounds_mm": [
+          [
+            93.3,
+            20.9,
+            0.0
+          ],
+          [
+            177.3,
+            90.3,
+            23.7
+          ]
+        ]
+      },
+      {
+        "kind": "base",
+        "bounds_mm": [
+          [
+            93.3,
+            93.3,
+            0.0
+          ],
+          [
+            177.3,
+            162.3,
+            14.275
+          ]
+        ]
+      },
+      {
+        "kind": "cover",
+        "bounds_mm": [
+          [
+            93.3,
+            165.7,
+            0.0
+          ],
+          [
+            177.3,
+            235.1,
+            23.7
+          ]
+        ]
+      },
+      {
+        "kind": "base",
+        "bounds_mm": [
+          [
+            180.3,
+            20.9,
+            0.0
+          ],
+          [
+            249.3,
+            104.9,
+            14.275
+          ]
+        ]
+      },
+      {
+        "kind": "cover",
+        "bounds_mm": [
+          [
+            180.3,
+            107.9,
+            0.0
+          ],
+          [
+            249.7,
+            191.9,
+            23.7
+          ]
+        ]
+      }
+    ],
+    "mesh": {
+      "watertight": true,
+      "consistent_winding": true,
+      "connected_bodies": 8,
+      "bounds_mm": [
+        [
+          6.3,
+          20.9,
+          0.0
+        ],
+        [
+          249.7,
+          235.1,
+          23.7
+        ]
+      ],
+      "size_mm": [
+        243.4,
+        214.2,
+        23.7
+      ],
+      "volume_cm3": 166.886,
+      "steep_sloped_downward_area_mm2": 50.69803,
+      "expected_lettering_overhang_area_mm2": 50.69223,
+      "horizontal_bridge_area_mm2": 410.0715,
+      "bridge_z_mm": [
+        2.6,
+        6.432,
+        6.52,
+        6.521,
+        6.522,
+        6.524,
+        6.586,
+        7.431,
+        7.432,
+        7.433,
+        7.434,
+        7.436,
+        7.44,
+        7.45,
+        7.497,
+        8.207,
+        8.48,
+        8.481,
+        8.482,
+        8.484,
+        8.486,
+        8.566,
+        9.0,
+        9.616,
+        9.618,
+        9.619,
+        9.62,
+        9.621,
+        9.717,
+        9.719,
+        9.72,
+        9.721,
+        10.73,
+        10.731,
+        12.759,
+        12.812,
+        12.813,
+        12.814,
+        12.822,
+        12.852,
+        12.932,
+        13.358,
+        13.359,
+        13.36,
+        13.362,
+        13.363,
+        13.364,
+        13.398,
+        13.988,
+        13.989,
+        13.99,
+        13.992,
+        14.04,
+        14.472,
+        14.661,
+        14.662,
+        14.663,
+        14.664,
+        14.704,
+        14.705,
+        14.706,
+        14.727,
+        14.729,
+        14.731,
+        14.732
+      ],
+      "overhang_limit_degrees_from_vertical": 50
+    }
+  }
+}
