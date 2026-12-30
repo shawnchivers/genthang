@@ -163,6 +163,11 @@ int sd_init() {
     for (int i = 0; i < 10; i++)
         spi_send(0xff);
 
+    // A reset (UzeTang USER button) can cut a sector read short; clock out what the
+    // card may still have to send so it is not taken for the reply to CMD0
+    for (int i = 0; i < 132; i++)
+        spi_receive_word();
+
     retries = 0;
     do {
         response = sd_send_command(CMD0_GO_IDLE_STATE, 0);

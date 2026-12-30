@@ -1,7 +1,8 @@
 # Gowin build for Gen Thang on the Tang Nano 20K (GW2AR-18C)
 #   ./build.sh                -> impl/pnr/genthang_nano20k_db9.fs, two Genesis pads
 #   GT_PAD=raw ./build.sh     -> 12 direct buttons, handheld pinout + speaker amp
-#   GT_PICTURE=0|1            -> colour mode / brightness menu (default: 1 for raw, 0 for db9)
+#   GT_PAD=uzetang ./build.sh -> UzeTang Board: two SNES pads, SD socket, RCA audio, USER button
+#   GT_PICTURE=0|1            -> colour mode / brightness menu (default: 1 for raw, 0 for the others)
 #   GT_ANAGLYPH=1 ./build.sh  -> red/cyan anaglyph 3D menu option instead of scanlines (*_3d.fs)
 
 set_device GW2AR-LV18QN88C8/I7 -device_version C
@@ -74,6 +75,7 @@ add_file -type verilog "src/nano20k/gowin_pll_sys.v"
 add_file -type verilog "src/nano20k/gowin_pll_hdmi.v"
 add_file -type verilog "src/memory/sdram_md20k.v"
 add_file -type verilog "src/iosys/genesis_pad.v"
+add_file -type verilog "src/iosys/snes_pads.v"
 
 # iosys: PicoRV32 menu system (iosys_picorv32.v must come before picorv32.v)
 add_file -type verilog "src/iosys/iosys_picorv32.v"

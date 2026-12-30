@@ -13,6 +13,7 @@
         <File path="src/nano20k/gowin_pll_hdmi.v" type="file.verilog" enable="1"/>
         <File path="src/memory/sdram_md20k.v" type="file.verilog" enable="1"/>
         <File path="src/iosys/genesis_pad.v" type="file.verilog" enable="1"/>
+        <File path="src/iosys/snes_pads.v" type="file.verilog" enable="1"/>
         <File path="src/iosys/iosys_picorv32.v" type="file.verilog" enable="1"/>
         <File path="src/iosys/picorv32.v" type="file.verilog" enable="1"/>
         <File path="src/iosys/textdisp.v" type="file.verilog" enable="1"/>

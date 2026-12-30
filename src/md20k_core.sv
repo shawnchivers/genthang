@@ -13,6 +13,7 @@ module md20k_core #(
     parameter P2_SIX_BUTTON = 1,
     parameter AUTO_PAD_TYPE = 0,       // DB9: report each physical pad's detected type
     parameter PICTURE_OPTS = 0,         // brightness menu (GT_PICTURE builds)
+    parameter SNES_PADS = 0,            // SNES pads: the menu shows their button names (UzeTang Board)
     parameter ANAGLYPH = 0,             // anaglyph 3D menu option instead of scanlines (GT_ANAGLYPH builds)
     // 1: single-player 3-button handheld (GT_3BTN). P1 reads as a 3-button pad, player 2's
     // port reads as empty, and Mode alone (debounced) opens the menu (not passed to the game).
@@ -21,6 +22,7 @@ module md20k_core #(
     input             clk_sys,
     input             clk_z80,          // clk_sys / 2 from the same PLL
     input             hclk,             // HDMI pixel clock, for the menu overlay
+    input             reset_req,        // high = restart to the menu, as at power-on
 
     // SPI flash holding the menu firmware
     output            flash_cs_n,
@@ -91,6 +93,10 @@ reg [15:0] reset_cnt = 16'hFFFF;
 always @(posedge clk_sys) begin
     if (reset_cnt != 0) reset_cnt <= reset_cnt - 16'd1;
     else reset <= 1'b0;
+    if (reset_req) begin
+        reset <= 1'b1;
+        reset_cnt <= 16'hFFFF;
+    end
 end
 
 // Genesis 6-button pad: {Z, Y, X, Mode, Start, C, B, A, Up, Down, Left, Right}
@@ -122,7 +128,7 @@ wire [31:0] rom_word;
 reg         rom_ack;
 wire [3:0]  ss_ctrl_z;
 
-iosys_picorv32 #(.FREQ(FREQ / 2), .CORE_ID(4), .PICTURE_OPTS(PICTURE_OPTS), .ANAGLYPH(ANAGLYPH), .MENU_MODE_ONLY(THREE_BUTTON), .FIRMWARE_SIZE(FIRMWARE_SIZE)) iosys (
+iosys_picorv32 #(.FREQ(FREQ / 2), .CORE_ID(4), .PICTURE_OPTS(PICTURE_OPTS), .ANAGLYPH(ANAGLYPH), .SNES_PADS(SNES_PADS), .MENU_MODE_ONLY(THREE_BUTTON), .FIRMWARE_SIZE(FIRMWARE_SIZE)) iosys (
     .clk(clk_z80), .hclk(hclk), .resetn(~reset),
     .overlay(overlay), .overlay_x(overlay_x), .overlay_y(overlay_y), .overlay_color(overlay_color),
     .video_opt(video_opt), .ss_ctrl(ss_ctrl_z),
@@ -243,7 +249,7 @@ always @(posedge clk_sys) begin
         start_pend <= 1'b0;
         ld_busy <= 1'b0;
         ld_cnt <= 21'd0;
-        rom_ack <= rom_req_s[1];
+        rom_ack <= 1'b0;                // both ends restart at 0: a reset can come mid-handshake
     end
 end
 

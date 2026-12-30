@@ -6,6 +6,17 @@ is explicitly experimental, feature-flagged or deprecated.
 
 ## Unreleased
 
+- **UzeTang Board v1.1 build** (`GT_PAD=uzetang`): two SNES pads as 6-button Genesis pads,
+  ROMs from the board's full-size SD socket or the Nano's TF slot, stereo audio on the RCA
+  jacks, and the USER button as a reset to the menu. It fits, meets
+  timing and has been tested by a user on a v1.1 board. Build it with
+  `VARIANTS=uzetang ./release.sh`. Pins and board handling
+  follow the `uzetang` build of [danboid/snestang](https://github.com/danboid/snestang).
+- The core can now be reset while running, not only at power-on. The ROM loader handshake
+  restarts from a known state, and the menu firmware clocks out a sector read that a reset
+  cut short before it initialises the card. The firmware shows SNES button names on boards
+  with SNES pads (core ID bit 17).
+
 - Added a saved **Region: AUTO / USA / JAPAN** override for multi-region games.
   AUTO shows the detected region. Changes take effect on reset or ROM load,
   with a reset reminder while playing. Spaced and reordered the options into

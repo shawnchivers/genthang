@@ -7,6 +7,7 @@
 # db9_extclk (GT_EXT_MCLK=1): Genesis master clock from the MS5351 at 53.766MHz; the board
 # must first run `pll_clk O0=53766K -s` on the BL616 console.
 # Optional (not built by default): db9_3d and raw_3d (GT_ANAGLYPH=1: red/cyan anaglyph 3D menu option in place of scanlines).
+# Also optional: uzetang (UzeTang Board v1.1: SNES pads, SD socket, RCA audio, USER button).
 # usage: ./release.sh [outdir]      VARIANTS="db9" ./release.sh   for a subset
 #        PACKAGE_ONLY=1 ./release.sh   re-pack the tarball from the images already in outdir
 # A variant that misses its clock targets or leaves negative slack fails the release.
@@ -20,7 +21,7 @@ rm -f "$OUT"/genthang_nano20k_*.fs "$OUT"/genthang_nano20k_*_flash.bin "$OUT"/SH
 
 for variant in ${VARIANTS:-db9 raw raw_3btn db9_extclk}; do
     case $variant in
-        raw|db9)        pad=$variant; video=720p; pinout=stock; name=$variant; base=genthang_nano20k_$variant ;;
+        raw|db9|uzetang) pad=$variant; video=720p; pinout=stock; name=$variant; base=genthang_nano20k_$variant ;;
         raw_3btn)       pad=raw; video=720p; pinout=stock; name=$variant; base=genthang_nano20k_$variant ;;
         db9_extclk)     pad=db9; video=720p; pinout=stock; name=$variant; base=genthang_nano20k_$variant ;;
         raw_3d|db9_3d)  pad=${variant%_3d}; video=720p; pinout=stock; name=$variant; base=genthang_nano20k_$variant ;;

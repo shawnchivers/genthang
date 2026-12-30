@@ -1,7 +1,7 @@
 # Pure build selection: no generated-file writes or Gowin commands here.
 set pad db9
 if {[info exists ::env(GT_PAD)] && $::env(GT_PAD) ne ""} { set pad $::env(GT_PAD) }
-if {[lsearch -exact {db9 raw} $pad] < 0} { error "GT_PAD must be db9 or raw" }
+if {[lsearch -exact {db9 raw uzetang} $pad] < 0} { error "GT_PAD must be db9, raw or uzetang" }
 
 set pinout stock
 if {[info exists ::env(GT_PINOUT)] && $::env(GT_PINOUT) ne ""} { set pinout $::env(GT_PINOUT) }
@@ -18,8 +18,8 @@ if {[info exists ::env(GT_VIDEO)] && $::env(GT_VIDEO) ne ""} { set video $::env(
 # Output is always 720p60; the 1080i (selectable) and 800x480 builds were removed.
 if {$video ne "720p"} { error "GT_VIDEO=$video was removed; Gen Thang outputs 720p only" }
 
-# Colour mode and brightness menu: on for the raw handheld build, off for DB9 (no room left)
-# Brightness (shares the scanline dimmer): on for raw, off for db9 (no logic to spare)
+# Colour mode and brightness menu: on for the raw handheld build, off for DB9 and UzeTang (no room left)
+# Brightness (shares the scanline dimmer): on for raw, off for the others (no logic to spare)
 set picture [expr {$pad eq "raw" ? 1 : 0}]
 if {[info exists ::env(GT_PICTURE)] && $::env(GT_PICTURE) ne ""} { set picture $::env(GT_PICTURE) }
 if {[lsearch -exact {0 1} $picture] < 0} { error "GT_PICTURE must be 0 or 1" }
