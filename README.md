@@ -473,7 +473,7 @@ multi-pin Dupont housings.
 
 #### UzeTang Board (`uzetang` build)
 
-For the [UzeTang Board](https://github.com/danboid/UzeTang/PCB) v1.1, a Tang Nano 20K carrier.
+For the [UzeTang Board](https://github.com/danboid/UzeTang/tree/main/PCB), a Tang Nano 20K carrier.
 There is nothing to wire. The UzeTang developer who also ported Gen Thang has tested this on
 a v1.1 board: both SNES pads, RCA audio, the USER button and the Select+Start menu work.
 
