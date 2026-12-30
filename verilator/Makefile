@@ -26,10 +26,10 @@ CORE = $D/system.sv $D/gpio_buttons.v \
 	$D/t80/t80_alu.v $D/t80/t80.v $D/t80/t80_mcode.v $D/t80/t80_reg.v $D/t80/t80s.v
 
 REF_SRCS = tb_ref.sv ideal_mem.sv perf68k.sv $D/vdp/vram.v $(CORE)
+IOSYS = $D/memory/sdram_md20k.v $D/iosys/iosys_picorv32.v $D/iosys/picorv32.v $D/iosys/textdisp.v \
+	$D/iosys/simpleuart.v $D/iosys/simplespimaster.v $D/iosys/spiflash.v $D/iosys/spi_master.v
 DUT_SRCS = tb_dut.sv perf68k.sv $D/frame_sync.sv sdram_model.sv spiflash_model.sv sd_card_model.sv $D/md20k_core.sv \
-	$D/memory/sdram_md20k.v $D/iosys/iosys_picorv32.v $D/iosys/picorv32.v $D/iosys/textdisp.v \
-	$D/iosys/simpleuart.v $D/iosys/simplespimaster.v $D/iosys/spiflash.v $D/iosys/spi_master.v \
-	$(CORE)
+	$(IOSYS) $(CORE)
 
 VFLAGS = --cc --exe --build -j 4 -O3 --x-assign fast --x-initial fast --noassert \
 	+1800-2017ext+sv -Wno-fatal -Wno-PINMISSING -Wno-WIDTHEXPAND -Wno-WIDTHTRUNC -Wno-lint -Wno-style \
@@ -38,7 +38,7 @@ VFLAGS = --cc --exe --build -j 4 -O3 --x-assign fast --x-initial fast --noassert
 # the board DUT keeps the iosys UART so the firmware's debug log reaches the console
 DUT_VFLAGS = +define+SERIAL_UPLOAD
 
-.PHONY: ref dut run-ref run-dut hex clean textdisp genesis-pad gen-io picture-modes anaglyph picture-settings display-modes jt12-reset test-roms vdp-timing
+.PHONY: ref dut run-ref run-dut hex clean textdisp genesis-pad snes-pads uzetang gen-io picture-modes anaglyph picture-settings display-modes jt12-reset test-roms vdp-timing
 
 hex: rom8.hex fw8.hex sd.img
 rom8.hex: mkhex.py
@@ -79,6 +79,20 @@ genesis-pad:
 	$(VERILATOR) --cc --exe --build -j 4 -O3 -Wno-fatal -Wno-lint -Wno-style --top-module genesis_pad \
 		--Mdir obj_genesis_pad $D/iosys/genesis_pad.v tb_genesis_pad.cpp -o tb_genesis_pad
 	./obj_genesis_pad/tb_genesis_pad
+
+snes-pads:
+	$(VERILATOR) --cc --exe --build -j 4 -O3 -Wno-fatal -Wno-lint -Wno-style --top-module snes_pads \
+		--Mdir obj_snes_pads $D/iosys/snes_pads.v tb_snes_pads.cpp -o tb_snes_pads
+	./obj_snes_pads/tb_snes_pads
+
+# Whole UzeTang Board build (mdtang_top, GT_PAD_UZETANG): SNES pads, both SD slots, USER button
+uzetang: hex run/uzetang
+	mkdir -p obj_uzetang/inc && printf '`define GT_PAD_UZETANG\n`define GT_LADDER\n`define GT_NO_ADAPTIVE\n`define GT_NO_CORE_SWITCH\n' > obj_uzetang/inc/pad_config.vh
+	$(VERILATOR) $(subst -I$D ,-Iobj_uzetang/inc -I$D ,$(VFLAGS)) -Wno-BLKANDNBLK --top-module tb_uzetang --Mdir obj_uzetang \
+		tb_uzetang.sv sdram_model.sv spiflash_model.sv sd_card_model.sv $D/mdtang_top.sv $D/md20k_core.sv \
+		$D/nano20k/gowin_pll_sys.v $D/nano20k/gowin_pll_hdmi.v $D/iosys/snes_pads.v $D/audio_dac.v \
+		$D/framebuffer_sync.sv $D/frame_sync.sv $(wildcard $D/hdmi/*.sv) $(IOSYS) $(CORE) tb_uzetang.cpp -o tb_uzetang
+	cd run/uzetang && ../../obj_uzetang/tb_uzetang sd.img board && ../../obj_uzetang/tb_uzetang sd.img micro
 
 gen-io:
 	$(VERILATOR) --cc --exe --build -j 4 -O3 -Wno-fatal -Wno-lint -Wno-style --top-module gen_io_minimal \
@@ -139,6 +153,6 @@ run-dut: dut run/dut
 	cd run/dut && ../../$(DUT_MDIR)/tb_dut $(ARGS)
 
 clean:
-	rm -rf obj_ref obj_dut obj_ref_* obj_dut_* obj_refdbg obj_dutdbg obj_ymclk obj_textdisp obj_genesis_pad obj_gen_io run rom8.hex rom16.hex rom32.hex \
+	rm -rf obj_ref obj_dut obj_ref_* obj_dut_* obj_refdbg obj_dutdbg obj_ymclk obj_textdisp obj_genesis_pad obj_snes_pads obj_uzetang obj_gen_io run rom8.hex rom16.hex rom32.hex \
 		obj_picture_modes obj_picture_settings fw8.hex sd.img
 	rm -rf obj_display_modes obj_jt12_reset roms

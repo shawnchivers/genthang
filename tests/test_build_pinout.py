@@ -1,4 +1,4 @@
-"""Validate build selection and the DB9 / raw pin contracts."""
+"""Validate build selection and the DB9 / raw / UzeTang pin contracts."""
 import os
 from pathlib import Path
 import re
@@ -23,7 +23,7 @@ def select(pad=None, pinout=None, anaglyph=None, video=None):
 
 class PinoutTests(unittest.TestCase):
     def test_defaults_and_existing_options(self):
-        for pad in [None,'','db9','raw']:
+        for pad in [None,'','db9','raw','uzetang']:
             for pinout in [None,'','stock']:
                 result=select(pad,pinout)
                 self.assertEqual(result.returncode,0,result.stderr)
@@ -60,7 +60,7 @@ class PinoutTests(unittest.TestCase):
                 self.assertEqual(result.stdout.strip(),
                     'db9|stock|src/boards/nano20k_db9.cst|genthang_nano20k_db9')
                 self.assertIn(f'GT_PINOUT={alias} is deprecated',result.stderr)
-        for pad,pinout in [('raw','breadboard'),('raw','breadboard-rev1'),
+        for pad,pinout in [('raw','breadboard'),('raw','breadboard-rev1'),('uzetang','breadboard'),
                            ('db9','typo'),('invalid','stock')]:
             self.assertNotEqual(select(pad,pinout).returncode,0)
 
@@ -111,10 +111,28 @@ class PinoutTests(unittest.TestCase):
         # header pins wired on the board to other parts: WS2812, EDID, LEDs 2-5
         self.assertFalse({'79','52','53','17','18','19','20'} & set(used))
 
+    def test_uzetang_pinout(self):
+        # UzeTang Board v1.1, as in the uzetang build of danboid/snestang
+        text=(ROOT/'src/boards/nano20k_uzetang.cst').read_text()
+        pins={k:v.strip() for k,v in re.findall(r'IO_LOC\s+"([^"]+)"\s+([^;]+);',text)}
+        ports=dict(re.findall(r'IO_PORT\s+"([^"]+)"\s+([^;]+);',text))
+        expected={'joy1_strb':28,'joy1_clk':27,'joy1_data':25,'joy2_strb':29,'joy2_clk':26,
+                  'joy2_data':30,'btn_user':72,'audio_jack_l':52,'audio_jack_r':53,
+                  'bsd_clk':73,'bsd_cmd':74,'bsd_dat0':54,'bsd_dat3':76}
+        self.assertEqual({k:int(pins[k]) for k in expected},expected)
+        self.assertEqual(set(pins),set(ports))
+        used=[p for v in pins.values() for p in v.split(',')]
+        self.assertEqual(len(used),len(set(used)))
+        # shared with the BL616; a pull-up on 75 stops the board being flashed
+        self.assertFalse({'71','75','86'} & set(used))
+        for signal in ('sd_dat0','bsd_dat0','joy1_data','joy2_data'):   # empty slot / port reads high
+            self.assertIn('PULL_MODE=UP',ports[signal])
+        self.assertIn('PULL_MODE=DOWN',ports['btn_user'])
+
     def test_full_build_script_uses_selected_profile(self):
         # Run the actual build.tcl with Gowin commands stubbed; real file/glob
         # operations occur in a disposable source tree, never the live checkout.
-        for pad,pinout in [('db9','stock'),('raw','stock'),
+        for pad,pinout in [('db9','stock'),('raw','stock'),('uzetang','stock'),
                            ('db9','breadboard'),('db9','breadboard-rev1')]:
             with tempfile.TemporaryDirectory() as temp:
                 root=Path(temp)
@@ -155,7 +173,7 @@ if {[catch {source build.tcl} err]} {puts stderr $err; exit 1}
             return subprocess.run(['tclsh'],cwd=ROOT,env=env,text=True,capture_output=True,
                 input='if {[catch {source build_config.tcl} err]} {puts stderr $err; exit 1}\n'
                       'puts $picture\n')
-        for pad,value,want in [('raw',None,'1'),('db9',None,'0'),('raw','','1'),('db9','','0'),
+        for pad,value,want in [('raw',None,'1'),('db9',None,'0'),('uzetang',None,'0'),('raw','','1'),('db9','','0'),
                                ('raw','0','0'),('db9','1','1')]:
             result=picture(pad,value)
             self.assertEqual(result.returncode,0,result.stderr)

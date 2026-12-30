@@ -28,6 +28,7 @@ changes.
 | JT89 (SN76489) | `src/jt89/` | Jose Tejada (jotego), [jt89](https://github.com/jotego/jt89) | GPL-3.0 |
 | PicoRV32 and `simpleuart.v` (PicoSoC) | `src/iosys/picorv32.v`, `simpleuart.v` | Claire Xenia Wolf, [YosysHQ/picorv32](https://github.com/YosysHQ/picorv32) | ISC |
 | iosys, SPI master/flash blocks, menu overlay | `src/iosys/` | nand2mario (SNESTang / MDTang), modified for Gen Thang | GPL-3.0 |
+| SNES pad reader | `src/iosys/snes_pads.v` | Rewritten for Gen Thang after nand2mario's `controller_snes.v` (SNESTang) | GPL-3.0 |
 | SPI master | `src/iosys/spi_master.v` | Russell Merrick, [nandland/spi-master](https://github.com/nandland/spi-master) (the file's header carries no author line; identified from the upstream module) | MIT |
 | HDMI transmitter | `src/hdmi/` | Sameer Puri, [hdl-util/hdmi](https://github.com/hdl-util/hdmi) | MIT or Apache-2.0 |
 | Synchronised framebuffer / HDMI scaler | `src/framebuffer_sync.sv` | nand2mario (SNESTang / MDTang), modified for Gen Thang | GPL-3.0 |

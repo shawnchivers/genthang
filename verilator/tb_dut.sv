@@ -41,7 +41,7 @@ gpio_buttons #(.FREQ(54_000_000)) buttons (.clk(clk_sys), .btn_n(btn_n), .joy(jo
 wire [11:0] pad = {bx[2], bx[1], bx[3], joy[6], joy[0], joy[1], joy[2], joy[3], joy[7], bx[0], joy[4], joy[5]};
 
 md20k_core #(.FIRMWARE_SIZE(FIRMWARE_SIZE)) core (
-    .clk_sys(clk_sys), .clk_z80(clk_z80), .hclk(clk_sys),
+    .clk_sys(clk_sys), .clk_z80(clk_z80), .hclk(clk_sys), .reset_req(1'b0),
     .flash_cs_n(flash_cs_n), .flash_sck(flash_sck), .flash_mosi(flash_mosi), .flash_miso(flash_miso),
     .sd_clk(sd_clk), .sd_cmd(sd_cmd), .sd_dat0(sd_dat0), .sd_dat1(), .sd_dat2(), .sd_dat3(),
     .uart_rx(1'b1), .uart_tx(uart_tx),

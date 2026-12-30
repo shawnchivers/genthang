@@ -2,8 +2,9 @@
 //
 // ROMs are picked from the TF card with the on-screen menu (iosys + PicoRV32
 // firmware at SPI flash 0x500000). Video and audio over HDMI (720p). Controllers by
-// build variant (GT_PAD, see build.tcl): two Genesis pads on DB9, or 12 direct
-// buttons with the Nano speaker (handheld). Mode+Start or Start+A+B+C = menu.
+// build variant (GT_PAD, see build.tcl): two Genesis pads on DB9, 12 direct buttons
+// with the Nano speaker (handheld), or the UzeTang Board (two SNES pads, full-size SD
+// socket, RCA audio, USER button = reset). Mode+Start or Start+A+B+C = menu.
 // Game and menu logic live in md20k_core; this file holds clocks, pads and HDMI.
 `include "pad_config.vh"
 
@@ -42,9 +43,24 @@ module mdtang_top (
 `elsif GT_PAD_RAW
     // btn_n[0..11] buttons to GND: B, A, Mode, Start, Up, Down, Left, Right, C, Y, X, Z
     input [11:0] btn_n,
+`elsif GT_PAD_UZETANG
+    // SNES pads
+    output       joy1_strb,
+    output       joy1_clk,
+    input        joy1_data,
+    output       joy2_strb,
+    output       joy2_clk,
+    input        joy2_data,
+    input        btn_user,          // USER button, high when pressed: restarts to the menu
+    // full-size SD socket, same SPI signals as the on-board slot
+    output       bsd_clk,
+    output       bsd_cmd,
+    input        bsd_dat0,
+    output       bsd_dat3,
 `endif
 
-    // 3.5 mm line-out jack: 1-bit audio, RC-filtered off board (see README)
+    // line-out (3.5 mm jack, or the UzeTang Board's RCA jacks): 1-bit audio, RC-filtered
+    // off board (see README)
     output       audio_jack_l,
     output       audio_jack_r,
 `ifdef GT_PAD_RAW
@@ -136,6 +152,38 @@ assign pad1 = btn_s2;
 assign pad2 = 12'd0;
 assign pad_six = 2'b11;
 assign pad_present = 2'b11;
+`elsif GT_PAD_UZETANG
+wire joy_strb, joy_sclk, joy_scan;
+snes_pads #(.FREQ(FREQ)) snes (
+    .clk(clk_sys), .data({joy2_data, joy1_data}), .strb(joy_strb), .sclk(joy_sclk),
+    .btns1(pad1), .btns2(pad2), .present(pad_present), .scan_done(joy_scan)
+);
+assign {joy2_strb, joy1_strb} = {2{joy_strb}};
+assign {joy2_clk, joy1_clk} = {2{joy_sclk}};
+assign pad_six = 2'b11;             // a SNES pad has all the 6-button pad's buttons
+
+// USER button: sampled once per pad scan (~12 ms), so contact bounce and noise are ignored
+reg [1:0] user_s = 2'b00;
+always @(posedge clk_sys) if (joy_scan) user_s <= {user_s[0], btn_user};
+wire user_reset = &user_s;
+`endif
+
+// SD card ---------------------------------------------------------------------------------
+// Both of the UzeTang Board's slots get the same SPI signals. An empty slot reads high
+// (pull-ups), so the AND of the two DAT0 lines is the slot that holds a card. The menu CPU
+// ties the card select low; a reset raises it, which ends a transfer the reset cut short.
+wire sd_miso, sd_cs_n;
+`ifdef GT_PAD_UZETANG
+wire core_reset = user_reset;
+assign bsd_clk  = sd_clk;
+assign bsd_cmd  = sd_cmd;
+assign bsd_dat3 = sd_dat3;
+assign sd_miso  = sd_dat0 & bsd_dat0;
+assign sd_dat3  = sd_cs_n | user_reset;
+`else
+wire core_reset = 1'b0;
+assign sd_miso  = sd_dat0;
+assign sd_dat3  = sd_cs_n;
 `endif
 
 md20k_core #(.FREQ(FREQ),
@@ -151,15 +199,18 @@ md20k_core #(.FREQ(FREQ),
 `ifdef GT_PAD_RAW
     .P2_SIX_BUTTON(0)
 `else
+`ifdef GT_PAD_UZETANG
+    .SNES_PADS(1),
+`endif
     .AUTO_PAD_TYPE(1),
     .P2_SIX_BUTTON(1)
 `endif
 ) core (
-    .clk_sys(clk_sys), .clk_z80(clk_z80), .hclk(hclk),
+    .clk_sys(clk_sys), .clk_z80(clk_z80), .hclk(hclk), .reset_req(core_reset),
     .flash_cs_n(flash_spi_cs_n), .flash_sck(flash_spi_clk),
     .flash_mosi(flash_spi_mosi), .flash_miso(flash_spi_miso),
-    .sd_clk(sd_clk), .sd_cmd(sd_cmd), .sd_dat0(sd_dat0), .sd_dat1(sd_dat1), .sd_dat2(sd_dat2),
-    .sd_dat3(sd_dat3), .uart_rx(UART_RXD), .uart_tx(UART_TXD),
+    .sd_clk(sd_clk), .sd_cmd(sd_cmd), .sd_dat0(sd_miso), .sd_dat1(sd_dat1), .sd_dat2(sd_dat2),
+    .sd_dat3(sd_cs_n), .uart_rx(UART_RXD), .uart_tx(UART_TXD),
     .pad(pad1), .pad2(pad2), .pad_six(pad_six), .pad_present(pad_present),
     .sdram_cmd(sdram_cmd), .sdram_a(O_sdram_addr), .sdram_ba(O_sdram_ba), .sdram_dqm(O_sdram_dqm),
     .sdram_dq_out(sdram_dq_out), .sdram_dq_oe(sdram_dq_oe), .sdram_dq_in(IO_sdram_dq),

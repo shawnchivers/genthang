@@ -75,6 +75,7 @@ static int color_mode;              // 0 original, 1 warm, 2 cool, 3 vivid
 static int picture_dim;             // brightness: 0 100%, 1 75%, 2 50%, 3 25%
 static bool has_picture;            // core built with GT_PICTURE (bit 16 of the core ID register)
 static bool mode_menu;              // GT_3BTN core: Mode alone opens the menu (bit 18)
+static bool snes_pads;              // SNES pads: help lines use their button names (bit 17)
 static bool no_adaptive;            // adaptive blend omitted (bit 19)
 static bool no_core_switch;         // runtime flash access omitted (bit 20)
 static bool anaglyph;               // red/cyan 3D in place of scanlines (bit 22)
@@ -360,7 +361,7 @@ static void draw_list(int page, int active) {
     strcat(buf, "/");
     strcat(buf, dec(pages, num + sizeof num));
     status(buf);
-    help("B/C OPEN  A UP  START OPTIONS");
+    help(snes_pads ? "A/B OPEN  Y UP  START OPTIONS" : "B/C OPEN  A UP  START OPTIONS");
     td_reg(0, nfiles ? LIST_ROW + active - page * PAGESIZE : 31);
 }
 
@@ -707,7 +708,7 @@ static void select_core() {
             page = next_page;
             draw_list(page, active);
             status(nfiles ? "CORE IMAGES" : "No .bin files in /cores");
-            help("B/C SELECT  A CANCEL");
+            help(snes_pads ? "A/B SELECT  Y CANCEL" : "B/C SELECT  A CANCEL");
         } else
             td_reg(0, nfiles ? LIST_ROW + active - page * PAGESIZE : 31);
 
@@ -723,7 +724,7 @@ static void select_core() {
             text(3, LIST_ROW + 2, "REPLACE CURRENT CORE?");
             text(3, LIST_ROW + 4, names[selected]);
             text(3, LIST_ROW + 7, "POWER LOSS NEEDS USB RECOVERY");
-            help("B/C CONFIRM  A CANCEL");
+            help(snes_pads ? "A/B CONFIRM  Y CANCEL" : "B/C CONFIRM  A CANCEL");
             wait_release(J_ALL);
             key = read_key();
             if (key & J_BACK) { page = -1; continue; }
@@ -961,7 +962,8 @@ static void draw_options(int active) {
         status(buf);
     } else
         status("OPTIONS");
-    help(game_loaded ? "B/C SELECT  START RESUME" : "B/C SELECT  A/START GAMES");
+    help(snes_pads ? (game_loaded ? "A/B SELECT  START RESUME" : "A/B SELECT  Y/START GAMES")
+                   : (game_loaded ? "B/C SELECT  START RESUME" : "B/C SELECT  A/START GAMES"));
     td_reg(0, opt_rows[active]);
 }
 
@@ -1168,6 +1170,7 @@ static void menu() {
 
 int main() {
     has_picture = (reg_core_id >> 16) & 1;
+    snes_pads = (reg_core_id >> 17) & 1;
     mode_menu = (reg_core_id >> 18) & 1;
     no_adaptive = (reg_core_id >> 19) & 1;
     no_core_switch = (reg_core_id >> 20) & 1;

@@ -42,6 +42,7 @@ module iosys_picorv32 #(
     parameter [15:0] CORE_ID=1,     // inherited core identifier; unused by Gen Thang
     parameter PICTURE_OPTS = 0,     // reported to the firmware in bit 16 of the core ID register
     parameter ANAGLYPH = 0,         // anaglyph 3D replaces scanlines, bit 22 of the core ID register
+    parameter SNES_PADS = 0,        // menu shows SNES button names, bit 17 of the core ID register
     parameter MENU_MODE_ONLY = 0,   // Mode alone opens the menu (GT_3BTN), bit 18 of the core ID register
     parameter FIRMWARE_SIZE = 256*1024
 )
@@ -221,7 +222,7 @@ assign mem_rdata = ram_ready ? ram_rdata :
         simpleuart_reg_dat_sel ? simpleuart_reg_dat_do : 
         time_reg_sel ? {8'd0, time_reg} :
         cycle_reg_sel ? 32'd0 :
-        id_reg_sel ? {9'b0, ANAGLYPH != 0, 1'b0 /* was 1080i display modes */, CORE_SWITCH == 0, ADAPTIVE_BLEND == 0, MENU_MODE_ONLY != 0, 1'b0, PICTURE_OPTS != 0, CORE_ID} :
+        id_reg_sel ? {9'b0, ANAGLYPH != 0, 1'b0 /* was 1080i display modes */, CORE_SWITCH == 0, ADAPTIVE_BLEND == 0, MENU_MODE_ONLY != 0, SNES_PADS != 0, PICTURE_OPTS != 0, CORE_ID} :
         (simplespimaster_reg_byte_sel | simplespimaster_reg_word_sel) ? simplespimaster_reg_do : 
         spiflash_reg_byte_sel ? spiflash_reg_do :
         32'h 0000_0000;
@@ -322,7 +323,7 @@ wire rom_wait = rom_go || (rom_req != rom_ack);
 always @(posedge clk) begin
     rom_go <= 0;
     if (~resetn) begin
-        rom_req <= rom_ack;
+        rom_req <= 1'b0;                // rom_ack resets to 0 too
     end else begin
         if (romload_reg_data_sel && mem_wstrb && !rom_wait) begin
             rom_word <= mem_wdata;

@@ -299,6 +299,9 @@ firmware at `0x500000`); the `.fs` files are bitstream-only.
 
 The wiring must match the image you flash. A mismatched image reads the wrong pins.
 
+For the [UzeTang Board](#uzetang-board-uzetang-build) there is no prebuilt image yet; build it
+from source.
+
 ## Setup
 
 ### Optional: master clock from the MS5351
@@ -470,6 +473,41 @@ multi-pin Dupont housings.
 - Releases up to 1.6.2 used the DB9 data pins for the raw build instead
   (`73, 74, 77, 27, 28, 30, 42, 41, 51, 48, 49, 71`). Rewire older raw builds when
   updating.
+
+#### UzeTang Board (`uzetang` build)
+
+For the [UzeTang Board](https://github.com/danboid/UzeTang) v1.1, a Tang Nano 20K carrier.
+There is nothing to wire. A user has tested this build on a v1.1 board: both SNES pads, RCA
+audio, the USER button and the Select+Start menu work.
+
+- **Controllers:** two SNES pads, both seen by games as 6-button Genesis pads:
+
+  | SNES | Y | B | A | L | X | R | Start | Select |
+  |---|---|---|---|---|---|---|---|---|
+  | Genesis | A | B | C | X | Y | Z | Start | Mode |
+
+  In the menu, A or B selects and Y goes back. **Select+Start** (or Start+Y+B+A) opens the
+  menu during a game. An empty port reads as unplugged. A clone pad that does not end its
+  data like an original is only seen after its first button press.
+- **SD card:** the board's full-size SD socket or the Nano's TF slot. Use one card at a time.
+- **Audio:** stereo on the RCA jacks as well as HDMI. The board has the output filter.
+- **USER button:** restarts Gen Thang and returns to the menu, like a power cycle, so
+  unsaved progress is lost. Do not press it while a save state is being written. For the
+  console's own reset button, use **Reset game** in the menu.
+
+| Signal | FPGA pin | | Signal | FPGA pin |
+|---|---|---|---|---|
+| Pad 1 latch / clock / data | 28 / 27 / 25 | | SD socket CLK / CMD / DAT0 / DAT3 | 73 / 74 / 54 / 76 |
+| Pad 2 latch / clock / data | 29 / 26 / 30 | | RCA left / right | 52 / 53 |
+| USER button (high = pressed) | 72 | | Not used (wired to the BL616) | 71, 75, 86 |
+
+Build the flash image with the command below. It stops if the design does not fit or
+misses its timing. Then write `release/genthang_nano20k_uzetang_flash.bin` at `0x000000`
+(see [Flash the board](#1-flash-the-board)):
+
+```sh
+VARIANTS=uzetang ./release.sh
+```
 
 ## Using Gen Thang
 
@@ -697,11 +735,12 @@ cd genthang
 GT_LADDER=0 ./build.sh            # custom clean-output audio build
 GT_PAD=raw ./build.sh             # twelve direct buttons + Nano speaker (handheld pinout)
 GT_PAD=raw GT_3BTN=1 ./build.sh   # 3-button handheld (*_3btn): no player 2, Mode alone opens the menu
+GT_PAD=uzetang ./build.sh         # UzeTang Board v1.1: SNES pads, SD socket, RCA audio, USER button
 GT_PICTURE=0 GT_PAD=raw ./build.sh  # raw build without the brightness option
 ./release.sh                      # default variants (db9, raw, raw_3btn, db9_extclk) + flash images + tarball
 ```
 
-`GT_PAD` (`db9`, `raw`) selects the supported pad ports in `src/mdtang_top.sv`, through
+`GT_PAD` (`db9`, `raw`, `uzetang`) selects the supported pad ports in `src/mdtang_top.sv`, through
 `src/pad_config.vh` (written by `build.tcl`) and `src/boards/nano20k_<pad>.cst`.
 The raw build has its own handheld pinout; DB9 uses 12 data GPIOs and two TH outputs. The old `GT_PINOUT=breadboard` and `breadboard-rev1` values are deprecated
 aliases for canonical DB9 and print a warning. The DualShock (`GT_PAD=ds`) build has
@@ -718,7 +757,7 @@ firmware reads it from bit 22 of the core ID register.
 `GT_SERIAL_UPLOAD=1` adds the iosys UART for USB serial uploads. It is off by default
 to leave logic headroom; custom combinations need their own fit and timing checks. `GT_PICTURE`
 (`0`/`1`) adds the brightness option to the HDMI scaler; it defaults to
-`1` for `GT_PAD=raw` and `0` for DB9, which cannot fit it. The firmware reads the choice
+`1` for `GT_PAD=raw` and `0` for DB9 and UzeTang, which cannot fit it. The firmware reads the choice
 from bit 16 of the core ID register, so one `firmware.bin` serves both. The default build also runs
 the menu's PicoRV32 with a single-read-port register file, which halves its
 distributed RAM at the cost of a slightly slower menu CPU.
@@ -791,6 +830,7 @@ negative setup and hold slack:
 | `raw` | 64.413 MHz | 45.898 MHz | 91.231 MHz |
 | `raw_3btn` | 63.345 MHz | 45.036 MHz | 90.811 MHz |
 | `db9_extclk` (needs 53.766 / 26.883 MHz) | 61.362 MHz | 43.435 MHz | 89.104 MHz |
+| `uzetang` (optional, built from source) | 67.927 MHz | 48.714 MHz | 85.848 MHz |
 
 Every release build is rejected if a clock misses its target or the timing report
 contains negative setup or hold slack.
@@ -814,6 +854,11 @@ make genesis-pad gen-io                    # unit tests for the DB9 pad reader a
 make picture-modes anaglyph picture-settings   # RGB pipeline, 3D writes and saved/menu picture settings (no ROM needed)
 make ref ROM=/path/to/game.md && make run-ref ARGS="-n 300 -d 100,200"   # golden model
 ```
+
+`make snes-pads` checks the SNES pad reader. `make uzetang ROM=...` runs the UzeTang Board's
+real top level: it loads the ROM from each SD slot with a SNES pad, checks the button
+mapping, and presses the USER button during a game, a ROM load and the firmware copy. Use
+a small ROM (under 256 KB): it takes several minutes.
 
 `make picture-modes` checks the nonlinear Genesis DAC palette against independent
 reference values, including blending and dimming after conversion, while keeping
