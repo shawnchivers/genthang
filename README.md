@@ -299,9 +299,6 @@ firmware at `0x500000`); the `.fs` files are bitstream-only.
 
 The wiring must match the image you flash. A mismatched image reads the wrong pins.
 
-For the [UzeTang Board](#uzetang-board-uzetang-build) there is no prebuilt image yet; build it
-from source.
-
 ## Setup
 
 ### Optional: master clock from the MS5351
@@ -476,9 +473,9 @@ multi-pin Dupont housings.
 
 #### UzeTang Board (`uzetang` build)
 
-For the [UzeTang Board](https://github.com/danboid/UzeTang) v1.1, a Tang Nano 20K carrier.
-There is nothing to wire. A user has tested this build on a v1.1 board: both SNES pads, RCA
-audio, the USER button and the Select+Start menu work.
+For the [UzeTang Board](https://github.com/danboid/UzeTang/PCB) v1.1, a Tang Nano 20K carrier.
+There is nothing to wire. The UzeTang developer who also ported Gen Thang has tested this on
+a v1.1 board: both SNES pads, RCA audio, the USER button and the Select+Start menu work.
 
 - **Controllers:** two SNES pads, both seen by games as 6-button Genesis pads:
 
@@ -506,7 +503,7 @@ misses its timing. Then write `release/genthang_nano20k_uzetang_flash.bin` at `0
 (see [Flash the board](#1-flash-the-board)):
 
 ```sh
-VARIANTS=uzetang ./release.sh
+GOWIN_HOME=/path/to/gowin VARIANTS=uzetang ./release.sh
 ```
 
 ## Using Gen Thang
